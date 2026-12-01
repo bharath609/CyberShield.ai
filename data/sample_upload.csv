@@ -1,0 +1,5 @@
+event_id,timestamp,event_type,username,source_ip,hostname,resource,status,metadata
+evt-upload-demo-1,2026-11-26T09:00:00Z,login_failed,demo,203.0.113.77,ws-09,,failure,"{""source"": ""demo-upload""}"
+evt-upload-demo-2,2026-11-26T09:05:00Z,file_access,demo,203.0.113.77,ws-09,finance-share,success,"{""file"": ""q4-forecast.xlsx""}"
+evt-upload-demo-bad,not-a-date,login_failed,bad-user,999.999.999.999,ws-09,,failure,"{}"
+evt-281816,2026-11-23T00:00:00Z,login_success,eve,192.0.2.60,ws-04,workspace-main,success,"{}"

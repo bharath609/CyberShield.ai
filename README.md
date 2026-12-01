@@ -1,0 +1,176 @@
+# CyberShield AI
+
+A local, defensive security-operations console: ingest normalized events,
+evaluate deterministic detection rules, correlate findings into incidents, and
+triage them in a React analyst UI.
+
+- **Local and zero-cost.** FastAPI + SQLite + React; no paid services, hosting,
+  or API keys required.
+- **AI is optional.** Detection and explanations are deterministic. The AI layer
+  is disabled by default and, when enabled, only rewords an explanation. It never
+  takes a response action.
+- **Defensive only.** The project covers detection, correlation, triage notes,
+  and reporting. It contains no exploitation, credential theft, evasion,
+  persistence, or destructive response logic.
+
+## Layout
+
+```
+backend/
+  app/
+    api/routes.py           HTTP endpoints (ingest, metrics, incidents, rules)
+    core/config.py          typed settings and detection thresholds
+    db/                     SQLAlchemy engine, session, schema bootstrap
+    models/                 ORM tables
+    rules/base.py           rule metadata and finding helpers
+    schemas/                Pydantic response models
+    services/detection.py   deterministic rule evaluation + correlation
+    services/normalization.py  row validation and normalization
+    services/ai.py          optional OpenAI-compatible explanation layer
+frontend/                   React + TypeScript + Vite analyst console
+data/
+  synthetic_events.csv      demo dataset that exercises all five rules
+  sample_upload.csv         small upload example, including invalid rows
+```
+
+## Quick start
+
+Requires Python 3.11+ and Node 18+.
+
+```powershell
+# 1. Backend dependencies
+cd backend
+python -m pip install -r requirements.txt
+
+# 2. Run the API (tables are created automatically on startup)
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+```powershell
+# 3. In a second terminal, run the UI
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173, then press **Load demo data** on the dashboard.
+Interactive API docs are at http://127.0.0.1:8000/docs.
+
+The database defaults to `data/cybershield.db` and is created on first run.
+Copy `.env.example` to `.env` only if you want to change thresholds, paths, or
+enable the optional AI explainer.
+
+## Detection rules
+
+| Rule | Signal |
+| --- | --- |
+| `AUTH-001` | Repeated failed logins for one account from one source |
+| `AUTH-002` | One source targeting many distinct accounts |
+| `AUTH-003` | Successful login shortly after a failed-login burst |
+| `ACCESS-001` | Privilege change outside the maintenance window |
+| `ACCESS-002` | Sensitive resource access outside the account allowlist |
+
+Findings are idempotent: detection uses the event window start as the finding
+key, so re-running analysis over the same data does not duplicate findings.
+
+## API overview
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/events` | Ingest one event object or a JSON array of events |
+| `POST` | `/api/v1/events/upload` | Upload CSV or JSON (multipart `file`) |
+| `GET` | `/api/v1/events` | Filter and page events |
+| `POST` | `/api/v1/demo/load` | Load the bundled dataset and run detection |
+| `GET` | `/api/v1/metrics/summary` | Dashboard aggregates |
+| `GET` | `/api/v1/findings` | Rule findings |
+| `GET` | `/api/v1/incidents` | Correlated incidents (severity/status filters) |
+| `GET` | `/api/v1/incidents/{id}` | Full incident, evidence, notes, explanation |
+| `PATCH` | `/api/v1/incidents/{id}` | Update status or append a note |
+| `GET` | `/api/v1/incidents/{id}/export` | JSON incident report |
+| `POST` | `/api/v1/incidents/{id}/explain` | Generate and cache an explanation (AI optional) |
+| `GET` | `/api/v1/rules` | Rule catalogue |
+| `GET` | `/api/v1/ai/status` | Optional explainer configuration |
+
+## Optional AI explainer (free providers)
+
+Detection, correlation, risk scores, and severities are always deterministic.
+The AI layer only rewrites the evidence into a structured explanation. It is
+off by default, is called only when you press **Generate explanation** on an
+incident, and a successful result is cached in SQLite so page loads do not
+re-send data.
+
+The client speaks the OpenAI-compatible chat-completions API, so one
+implementation covers several free providers. **Groq is the recommended
+default**: no credit card, a usable free tier, low latency, and no training on
+API data by default.
+
+| Preset | Free tier | Card | Notes |
+| --- | --- | --- | --- |
+| `groq` (default) | 30 RPM · 1,000 requests/day · 200K tokens/day | No | `openai/gpt-oss-120b`; data not retained by default, ZDR toggle available |
+| `cerebras` | Free developer tier | No | Very fast; check the console for current limits |
+| `openrouter` | Free model catalog | No | `openrouter/free` router; daily caps vary by model |
+| `gemini` | Generous free tier | No | Free-tier prompts may be used to improve Google products — avoid for sensitive logs |
+| `ollama` | Fully local | No | No key and no network egress; lower quality than hosted models |
+
+### Enable Groq
+
+1. Create a free key at <https://console.groq.com/keys>.
+2. Copy `.env.example` to `.env` and set:
+
+```dotenv
+AI_ENABLED=true
+AI_PROVIDER=groq
+AI_API_KEY=gsk_your_key_here
+# AI_BASE_URL and AI_MODEL stay blank to use the Groq preset.
+```
+
+3. Restart the backend, open an incident, and press **Generate explanation**.
+
+To switch provider, change `AI_PROVIDER` and set the matching key. For a custom
+OpenAI-compatible endpoint, set `AI_PROVIDER=custom`, `AI_BASE_URL`, and
+`AI_MODEL`. For a local server that needs no key, use `AI_PROVIDER=ollama` with
+overridden `AI_BASE_URL` / `AI_MODEL`.
+
+### Safety and failure behaviour
+
+- The provider receives only normalized incident fields and up to
+  `AI_MAX_EVIDENCE_EVENTS` evidence events — no raw metadata or credentials.
+- Evidence is treated as untrusted data in the system prompt, and output must
+  match a strict schema; invented event IDs are discarded.
+- Timeouts, 401/403, 404, 429, 5xx, network errors, and invalid JSON all fall
+  back to the deterministic summary. The endpoint never fails because of AI.
+- AI output is advisory, never changes severity, and never triggers an action.
+
+> **Privacy:** free tiers are third-party services. Start with the bundled
+> synthetic dataset, enable the provider's zero-data-retention option where
+> available, and get approval before sending real production logs. Use Ollama
+> if data must never leave the machine.
+
+## Tests
+
+Run from the repository root with the same Python used for the backend:
+
+```powershell
+python test_unit.py       # 11 end-to-end API tests
+python test_phase2.py     # 11 normalization/rule/no-AI tests
+python test_ai.py         # 15 AI parsing, failure, and route tests (no network)
+```
+
+`test_phase2.py` recreates the configured SQLite database, so run the tests
+before loading demo data you want to keep.
+
+## Configuration
+
+All settings are environment variables read by `backend/app/core/config.py`.
+The most useful ones are listed in `.env.example`: upload limits, detection
+thresholds, the maintenance window, the resource allowlist, CORS origins, and
+the optional AI block (`AI_ENABLED`, `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`,
+`AI_API_KEY`, `AI_TIMEOUT_SECONDS`, `AI_MAX_EVIDENCE_EVENTS`,
+`AI_TEMPERATURE`, `AI_MAX_OUTPUT_TOKENS`, `AI_JSON_MODE`,
+`AI_REASONING_EFFORT`).
+
+## Frontend theme
+
+The console uses a light “analyst console” palette (warm paper, ink text,
+burgundy/rust accents, olive and gold charts). Design tokens live at the top of
+`frontend/src/index.css`; chart colours live in `frontend/src/pages/Dashboard.tsx`.
