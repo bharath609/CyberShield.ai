@@ -22,6 +22,12 @@ frontend/dist/
 frontend/.vite/
 *.tsbuildinfo
 
+# Desktop build artifacts
+.build-venv/
+build/
+dist/
+*.zip
+
 # Editor / OS noise
 .vscode/
 .idea/

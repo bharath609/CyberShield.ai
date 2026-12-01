@@ -8,6 +8,7 @@ application is fully functional with every optional AI setting left empty.
 from __future__ import annotations
 
 import json
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -15,13 +16,42 @@ from typing import Any
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# backend/app/core/config.py -> backend/app/core -> backend/app -> backend -> repo root
-BASE_DIR = Path(__file__).resolve().parents[3]
+
+def _app_dir() -> Path:
+    """Writable directory for the database, logs, and a user-supplied ``.env``.
+
+    In development this is the repository root. In the packaged desktop app it
+    is the folder containing ``CyberShieldAI.exe`` so the app stays portable and
+    keeps its data next to the executable.
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    # backend/app/core/config.py -> backend/app/core -> backend/app -> backend -> repo root
+    return Path(__file__).resolve().parents[3]
+
+
+def _resource_dir() -> Path:
+    """Read-only resources bundled into the desktop build (UI, demo data)."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    return Path(bundle) if bundle else _app_dir()
+
+
+APP_DIR = _app_dir()
+RESOURCE_DIR = _resource_dir()
+BASE_DIR = APP_DIR  # backwards-compatible alias
 
 
 def default_database_url() -> str:
     """Return an absolute SQLite URL so the DB location never depends on the CWD."""
-    return f"sqlite:///{(BASE_DIR / 'data' / 'cybershield.db').as_posix()}"
+    return f"sqlite:///{(APP_DIR / 'data' / 'cybershield.db').as_posix()}"
+
+
+def default_demo_data_path() -> Path:
+    return RESOURCE_DIR / "data" / "synthetic_events.csv"
+
+
+def default_frontend_dist() -> Path:
+    return RESOURCE_DIR / "frontend" / "dist"
 
 
 # Free, OpenAI-compatible providers. Leaving AI_BASE_URL and AI_MODEL empty
@@ -109,7 +139,10 @@ class Settings(BaseSettings):
     upload_max_rows: int = 10_000
     max_metadata_keys: int = 20
     max_metadata_value_length: int = 512
-    demo_data_path: Path = BASE_DIR / "data" / "synthetic_events.csv"
+    demo_data_path: Path = Field(default_factory=default_demo_data_path)
+    # Compiled React bundle served by the desktop build. Override with
+    # FRONTEND_DIST when testing a production build from a source checkout.
+    frontend_dist: Path = Field(default_factory=default_frontend_dist)
 
     # --- Detection thresholds (illustrative demo values) -----------------
     auth_001_threshold: int = 10

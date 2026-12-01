@@ -12,8 +12,10 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
 from app.core.time import utcnow
@@ -57,8 +59,12 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok", "ts_utc": utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
-@app.get("/", include_in_schema=False)
-async def root() -> dict[str, str]:
+@app.get("/", include_in_schema=False, response_model=None)
+async def root():
+    """Serve the console in the packaged build, otherwise describe the API."""
+    index = settings.frontend_dist / "index.html"
+    if index.is_file():
+        return FileResponse(index)
     return {
         "service": settings.app_name,
         "version": settings.app_version,
@@ -69,3 +75,30 @@ async def root() -> dict[str, str]:
 # Include API routes
 from app.api.routes import router as api_router  # noqa: E402, F401
 app.include_router(api_router)
+
+
+# ---------------------------------------------------------------------------
+# Packaged desktop build: serve the compiled React single-page app from the
+# same process so the whole console runs from one executable. In development
+# the Vite dev server handles the UI instead, and this block stays inactive
+# until `npm run build` has produced frontend/dist.
+# ---------------------------------------------------------------------------
+_FRONTEND_DIST = settings.frontend_dist
+_INDEX_FILE = _FRONTEND_DIST / "index.html"
+
+if _INDEX_FILE.is_file():
+    _assets_dir = _FRONTEND_DIST / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=_assets_dir), name="static-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False, response_model=None)
+    async def spa_fallback(full_path: str) -> FileResponse:
+        """Return real files when they exist, otherwise the SPA shell."""
+        if full_path.startswith(("api/", "docs", "redoc", "openapi.json")):
+            raise HTTPException(status_code=404, detail="Not found")
+
+        dist_root = _FRONTEND_DIST.resolve()
+        candidate = (_FRONTEND_DIST / full_path).resolve()
+        if candidate.is_file() and candidate.is_relative_to(dist_root):
+            return FileResponse(candidate)
+        return FileResponse(_INDEX_FILE)

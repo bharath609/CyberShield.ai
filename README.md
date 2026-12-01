@@ -51,6 +51,11 @@ frontend/                   React + TypeScript + Vite analyst console
 data/
   synthetic_events.csv      demo dataset that exercises all five rules
   sample_upload.csv         small upload example, including invalid rows
+desktop.py                  desktop launcher (API + UI in one process)
+build_app.ps1               one-command Windows packaging script
+CyberShieldAI.spec          PyInstaller build definition
+assets/                     application icon and Windows version metadata
+scripts/make_icon.py        regenerates the icon from the console palette
 ```
 
 ## Quick start
@@ -87,6 +92,56 @@ Interactive API docs are at http://127.0.0.1:8000/docs.
 The database defaults to `data/cybershield.db` and is created on first run.
 Copy `.env.example` to `.env` only if you want to change thresholds, paths, or
 enable the optional AI explainer.
+
+## Desktop application (Windows)
+
+Build a portable desktop app that starts the API and serves the React console
+from one process and opens it in its own WebView2 window:
+
+```powershell
+.\build_app.ps1 -Zip
+```
+
+Output:
+
+- `dist\CyberShieldAI\CyberShieldAI.exe` — double-click to run
+- `dist\CyberShieldAI-windows-x64.zip` — portable bundle
+
+The build uses an isolated Python 3.13 environment (`.build-venv`) with
+PyInstaller and pywebview. If WebView2 is unavailable, the launcher falls back
+to the system browser plus a small control window.
+
+Everything the app writes stays next to the executable:
+
+```
+dist\CyberShieldAI\
+  CyberShieldAI.exe
+  data\cybershield.db
+  data\logs\cybershield-app.log
+  .env                    optional: copy .env.example to configure AI
+```
+
+To enable the AI explainer in the packaged app, put a `.env` file next to
+`CyberShieldAI.exe` with the same AI settings described below, then restart.
+
+The launcher also runs from a source checkout:
+
+```powershell
+python desktop.py              # native window
+python desktop.py --browser    # system browser
+python desktop.py --no-window  # API only
+```
+
+The first build downloads build dependencies and rebuilds the frontend; later
+builds can reuse them with `.\build_app.ps1 -SkipDeps -SkipFrontend`.
+
+GitHub Actions can also produce the package: run the **Desktop build** workflow
+from the Actions tab (or push a `v*` tag) and download the
+`CyberShieldAI-windows-x64` artifact.
+
+The executable is not code-signed, so Windows SmartScreen may show a warning on
+first launch: choose **More info → Run anyway**. Code signing requires a
+certificate and is intentionally out of scope for a zero-budget project.
 
 ## Detection rules
 

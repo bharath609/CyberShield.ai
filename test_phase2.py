@@ -190,8 +190,13 @@ def test_rule_titles():
 
 def test_no_ai_configured_defaults():
     """AI is opt-in; the default build is deterministic-only."""
-    from backend.app.core.config import get_settings
-    settings = get_settings()
+    from backend.app.core.config import Settings
+
+    # Ignore a developer's local .env so this checks shipped defaults.
+    for name in [key for key in os.environ if key.startswith("AI_")]:
+        os.environ.pop(name, None)
+
+    settings = Settings(_env_file=None)
 
     assert settings.ai_is_configured is False, "Expected deterministic-only defaults"
     print("PASS: test_no_ai_configured_defaults")
