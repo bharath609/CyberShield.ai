@@ -1,5 +1,7 @@
 # CyberShield AI
 
+[![CI](https://github.com/bharath609/CyberSheild.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/bharath609/CyberSheild.ai/actions/workflows/ci.yml)
+
 A local, defensive security-operations console: ingest normalized events,
 evaluate deterministic detection rules, correlate findings into incidents, and
 triage them in a React analyst UI.
@@ -12,6 +14,24 @@ triage them in a React analyst UI.
 - **Defensive only.** The project covers detection, correlation, triage notes,
   and reporting. It contains no exploitation, credential theft, evasion,
   persistence, or destructive response logic.
+
+## Screenshots
+
+### Dashboard
+
+![Dashboard](docs/screenshots/dashboard.jpg)
+
+### Incident triage
+
+![Incident triage](docs/screenshots/incidents.jpg)
+
+### AI-assisted incident explanation
+
+![AI-assisted incident explanation](docs/screenshots/incident-detail.jpg)
+
+### Detection rules and explanation mode
+
+![Detection rules and explanation mode](docs/screenshots/rules.jpg)
 
 ## Layout
 
@@ -36,6 +56,14 @@ data/
 ## Quick start
 
 Requires Python 3.11+ and Node 18+.
+
+Fastest path on Windows — starts both services and opens the UI:
+
+```powershell
+.\start.ps1
+```
+
+Or run each service manually:
 
 ```powershell
 # 1. Backend dependencies
@@ -159,6 +187,9 @@ python test_ai.py         # 15 AI parsing, failure, and route tests (no network)
 `test_phase2.py` recreates the configured SQLite database, so run the tests
 before loading demo data you want to keep.
 
+The same commands run in GitHub Actions on every push and pull request; see
+`.github/workflows/ci.yml`.
+
 ## Configuration
 
 All settings are environment variables read by `backend/app/core/config.py`.
@@ -174,3 +205,7 @@ the optional AI block (`AI_ENABLED`, `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`,
 The console uses a light “analyst console” palette (warm paper, ink text,
 burgundy/rust accents, olive and gold charts). Design tokens live at the top of
 `frontend/src/index.css`; chart colours live in `frontend/src/pages/Dashboard.tsx`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
