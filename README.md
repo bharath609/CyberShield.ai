@@ -1,6 +1,6 @@
 # CyberShield AI
 
-[![CI](https://github.com/bharath609/CyberSheild.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/bharath609/CyberSheild.ai/actions/workflows/ci.yml)
+[![CI](https://github.com/bharath609/CyberShield.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/bharath609/CyberShield.ai/actions/workflows/ci.yml)
 
 A local, defensive security-operations console: ingest normalized events,
 evaluate deterministic detection rules, correlate findings into incidents, and
