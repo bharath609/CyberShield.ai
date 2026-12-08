@@ -125,7 +125,7 @@ class Settings(BaseSettings):
 
     # --- Application -----------------------------------------------------
     app_name: str = "CyberShield AI"
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     environment: str = "local"
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"

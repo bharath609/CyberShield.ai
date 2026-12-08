@@ -18,6 +18,16 @@ triage them in a React analyst UI.
   through the real rule engine, with a coverage and blind-spot scorecard that
   shows what the rules *cannot* see. Nothing is scripted; the replay is computed.
 
+## Download
+
+The prebuilt Windows application is published on the
+[Releases page](https://github.com/bharath609/CyberShield.ai/releases).
+Download `CyberShieldAI-windows-x64.zip`, extract it, and run
+`CyberShieldAI.exe`. It needs Windows 10/11 x64 with WebView2 (bundled with
+Windows 11 and current Edge). The build is unsigned, so Windows SmartScreen may
+show a warning. To run from source instead, see
+[Quick start](#quick-start) below.
+
 ## Screenshots
 
 ### Scenario Lab — live attack replay
