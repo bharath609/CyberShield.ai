@@ -14,8 +14,15 @@ triage them in a React analyst UI.
 - **Defensive only.** The project covers detection, correlation, triage notes,
   and reporting. It contains no exploitation, credential theft, evasion,
   persistence, or destructive response logic.
+- **Scenario Lab.** Four built-in synthetic intrusions replay event-by-event
+  through the real rule engine, with a coverage and blind-spot scorecard that
+  shows what the rules *cannot* see. Nothing is scripted; the replay is computed.
 
 ## Screenshots
+
+### Scenario Lab — live attack replay
+
+![Scenario Lab attack replay](docs/screenshots/scenario-lab.jpg)
 
 ### Dashboard
 
@@ -46,8 +53,10 @@ backend/
     schemas/                Pydantic response models
     services/detection.py   deterministic rule evaluation + correlation
     services/normalization.py  row validation and normalization
+    services/scenarios.py   built-in attack replays and coverage scorecard
     services/ai.py          optional OpenAI-compatible explanation layer
 frontend/                   React + TypeScript + Vite analyst console
+  src/pages/ScenarioLab.tsx attack replay theater and coverage scorecard
 data/
   synthetic_events.csv      demo dataset that exercises all five rules
   sample_upload.csv         small upload example, including invalid rows
@@ -156,6 +165,39 @@ certificate and is intentionally out of scope for a zero-budget project.
 Findings are idempotent: detection uses the event window start as the finding
 key, so re-running analysis over the same data does not duplicate findings.
 
+## Scenario Lab (attack replay)
+
+The Scenario Lab is the project's differentiator: four built-in synthetic
+intrusions are replayed through the **real** detection engine, event by event,
+in the browser.
+
+- **Computed, not scripted.** Findings, incident grouping, kill-chain coverage,
+  and mean time to detect all come from `detect_all()` — the same code that
+  processes live telemetry. The animation only reveals what the engine already
+  produced; no expected result is hard-coded into the UI.
+- **Coverage and blind spots.** Each finding's evidence is mapped back to the
+  stage it belongs to. A stage with no evidence hit is reported as a blind spot.
+  The `low-and-slow` scenario is deliberately invisible to all five rules and
+  scores 0% — an honest demonstration of tuning gaps instead of a fake green
+  dashboard.
+- **Sandbox by default.** Replays run in memory and write nothing. **Send to
+  console** promotes the event set to SQLite and creates real incidents you can
+  open and triage. **Remove simulation** deletes the events and lets detection
+  clean up their findings and incidents.
+- **Deterministic.** Same scenario plus same thresholds equals the same result.
+  No AI, network, or randomness is involved.
+
+| Scenario | Story | Rule coverage |
+| --- | --- | --- |
+| Credential stuffing → takeover | spray → brute force → valid session → escalation → collection | 5 / 5 stages |
+| Insider data grab | valid account reads three sensitive shares; non-sensitive staging is invisible | 1 / 3 stages |
+| Privilege escalation window | 22:26 grant is caught; the 03:12 grant hides in the maintenance window | 2 / 4 stages |
+| Low-and-slow reconnaissance | distributed attempts, maintenance-window grant, allowlisted external read | 0 / 3 stages — by design |
+
+The scorecard also checks benign controls: allowlisted access and ordinary
+business-hours sign-ins must stay quiet. A non-zero false-positive count means a
+threshold or allowlist is misconfigured.
+
 ## API overview
 
 | Method | Path | Purpose |
@@ -173,6 +215,10 @@ key, so re-running analysis over the same data does not duplicate findings.
 | `POST` | `/api/v1/incidents/{id}/explain` | Generate and cache an explanation (AI optional) |
 | `GET` | `/api/v1/rules` | Rule catalogue |
 | `GET` | `/api/v1/ai/status` | Optional explainer configuration |
+| `GET` | `/api/v1/scenarios` | Scenario Lab catalogue |
+| `GET` | `/api/v1/scenarios/{id}/run` | Deterministic replay and coverage scorecard |
+| `POST` | `/api/v1/scenarios/{id}/commit` | Persist a simulation and run detection |
+| `DELETE` | `/api/v1/scenarios/{id}/commit` | Remove a simulation and clean up |
 
 ## Optional AI explainer (free providers)
 
@@ -237,6 +283,7 @@ Run from the repository root with the same Python used for the backend:
 python test_unit.py       # 11 end-to-end API tests
 python test_phase2.py     # 11 normalization/rule/no-AI tests
 python test_ai.py         # 15 AI parsing, failure, and route tests (no network)
+python test_scenarios.py  # 4 scenario replay, coverage, and commit/reset tests
 ```
 
 `test_phase2.py` recreates the configured SQLite database, so run the tests

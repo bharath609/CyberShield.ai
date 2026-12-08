@@ -8,6 +8,10 @@ import type {
   IngestResult,
   MetricsSummary,
   RuleInfo,
+  ScenarioCommitResponse,
+  ScenarioInfo,
+  ScenarioResetResponse,
+  ScenarioRun,
   SecurityEvent,
 } from './types'
 
@@ -125,5 +129,27 @@ export const api = {
 
   aiStatus() {
     return request<AIStatus>('/api/v1/ai/status')
+  },
+
+  scenarios() {
+    return request<ScenarioInfo[]>('/api/v1/scenarios')
+  },
+
+  scenarioRun(scenarioId: string) {
+    return request<ScenarioRun>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}/run`)
+  },
+
+  commitScenario(scenarioId: string) {
+    return request<ScenarioCommitResponse>(
+      `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/commit`,
+      { method: 'POST' },
+    )
+  },
+
+  resetScenario(scenarioId: string) {
+    return request<ScenarioResetResponse>(
+      `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/commit`,
+      { method: 'DELETE' },
+    )
   },
 }

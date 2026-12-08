@@ -35,6 +35,9 @@ jobs:
       - name: End-to-end API tests
         run: python test_unit.py
 
+      - name: Scenario Lab tests
+        run: python test_scenarios.py
+
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest

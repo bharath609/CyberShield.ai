@@ -17,7 +17,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -45,9 +45,22 @@ from app.schemas.finding import FindingOut
 from app.schemas.incident import IncidentDetail, IncidentNoteOut, IncidentOut, IncidentUpdate
 from app.schemas.metrics import BucketCount, MetricsSummary, TrendPoint
 from app.schemas.enums import IncidentStatus
+from app.schemas.scenario import (
+    ScenarioCommitResponse,
+    ScenarioInfo,
+    ScenarioResetResponse,
+    ScenarioRun,
+)
 from app.services.ai import generate_explanation
 from app.services.detection import run_detection
 from app.services.normalization import RowValidationError, normalize_record
+from app.services.scenarios import (
+    event_id_prefix,
+    get_scenario,
+    list_scenarios,
+    run_scenario,
+    scenario_security_events,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -168,6 +181,152 @@ async def demo_load(db: Session = Depends(get_db)) -> Any:
     ingestion = _ingest_rows(db, rows, settings, start_row=2)
     detection = run_detection(db, settings)
     return DemoLoadResponse(dataset=dataset.name, ingestion=ingestion, detection=detection)
+
+
+# ----------------------------------------------------------------------
+# Scenario Lab (attack replay)
+# ----------------------------------------------------------------------
+
+
+def _scenario_or_404(scenario_id: str) -> Any:
+    try:
+        return get_scenario(scenario_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Scenario not found") from exc
+
+
+@router.get(
+    "/scenarios",
+    response_model=list[ScenarioInfo],
+    summary="List built-in attack replay scenarios",
+)
+async def scenarios() -> Any:
+    """Return the Scenario Lab catalogue.
+
+    The catalogue is static and deterministic; there is no AI or network use.
+    """
+    return list_scenarios()
+
+
+@router.get(
+    "/scenarios/{scenario_id}/run",
+    response_model=ScenarioRun,
+    summary="Replay a scenario through the deterministic rule engine",
+)
+async def scenario_run(scenario_id: str, db: Session = Depends(get_db)) -> Any:
+    """Replay a scenario in the sandbox (no data is written).
+
+    The response includes every event, the findings the real engine produces,
+    the incident grouping the console would create, and a stage coverage /
+    blind-spot scorecard.  Committed simulations are flagged so the UI can link
+    to live incidents.
+    """
+    _scenario_or_404(scenario_id)
+    result = run_scenario(scenario_id, get_settings())
+
+    prefix = f"{event_id_prefix(scenario_id)}%"
+    committed_count = (
+        db.execute(
+            select(func.count(SecurityEvent.id)).where(SecurityEvent.event_id.like(prefix))
+        ).scalar()
+        or 0
+    )
+    result.committed = committed_count > 0
+    result.committed_event_count = int(committed_count)
+
+    if result.incidents:
+        incident_ids = [incident.incident_id for incident in result.incidents]
+        present = set(
+            db.execute(
+                select(Incident.incident_id).where(Incident.incident_id.in_(incident_ids))
+            )
+            .scalars()
+            .all()
+        )
+        for incident in result.incidents:
+            incident.in_console = incident.incident_id in present
+
+    return result
+
+
+@router.post(
+    "/scenarios/{scenario_id}/commit",
+    response_model=ScenarioCommitResponse,
+    summary="Send a scenario into the live console and run detection",
+)
+async def commit_scenario(scenario_id: str, db: Session = Depends(get_db)) -> Any:
+    """Persist the scenario's events, then correlate them like real telemetry.
+
+    Event IDs are stable (``scn-<scenario>-NNN``), so repeating the call is safe
+    and only adds missing rows.  Use the matching DELETE endpoint to remove the
+    simulation and let detection clean up its findings and incidents.
+    """
+    _scenario_or_404(scenario_id)
+    events = scenario_security_events(scenario_id)
+    existing = set(
+        db.execute(
+            select(SecurityEvent.event_id).where(
+                SecurityEvent.event_id.like(f"{event_id_prefix(scenario_id)}%")
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    added = 0
+    for event in events:
+        if event.event_id in existing:
+            continue
+        db.add(event)
+        added += 1
+    db.commit()
+
+    settings = get_settings()
+    run_detection(db, settings)
+
+    replay = run_scenario(scenario_id, settings)
+    incident_ids = [incident.incident_id for incident in replay.incidents]
+    live_ids: list[str] = []
+    if incident_ids:
+        live_ids = sorted(
+            db.execute(
+                select(Incident.incident_id).where(Incident.incident_id.in_(incident_ids))
+            )
+            .scalars()
+            .all()
+        )
+
+    return ScenarioCommitResponse(
+        scenario_id=scenario_id,
+        events_added=added,
+        events_existing=len(events) - added,
+        incident_ids=live_ids,
+    )
+
+
+@router.delete(
+    "/scenarios/{scenario_id}/commit",
+    response_model=ScenarioResetResponse,
+    summary="Remove a committed scenario and clean up its findings",
+)
+async def reset_scenario(scenario_id: str, db: Session = Depends(get_db)) -> Any:
+    """Delete the scenario's events and re-run detection.
+
+    Detection automatically removes findings and incidents that no longer have
+    evidence, so the console returns to its previous state.
+    """
+    _scenario_or_404(scenario_id)
+
+    result = db.execute(
+        delete(SecurityEvent).where(
+            SecurityEvent.event_id.like(f"{event_id_prefix(scenario_id)}%")
+        )
+    )
+    removed = max(0, int(result.rowcount or 0))
+    db.commit()
+
+    run_detection(db, get_settings())
+    return ScenarioResetResponse(scenario_id=scenario_id, events_removed=removed)
 
 
 # ----------------------------------------------------------------------

@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: '▦', end: true },
+  { to: '/scenario-lab', label: 'Scenario Lab', icon: '◐' },
   { to: '/incidents', label: 'Incidents', icon: '◈' },
   { to: '/events', label: 'Events', icon: '≣' },
   { to: '/rules', label: 'Detection rules', icon: '⌘' },

@@ -6,6 +6,7 @@ import { Events } from './pages/Events'
 import { IncidentDetail } from './pages/IncidentDetail'
 import { Incidents } from './pages/Incidents'
 import { Rules } from './pages/Rules'
+import { ScenarioLab } from './pages/ScenarioLab'
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
+          <Route path="scenario-lab" element={<ScenarioLab />} />
           <Route path="incidents" element={<Incidents />} />
           <Route path="incidents/:incidentId" element={<IncidentDetail />} />
           <Route path="events" element={<Events />} />

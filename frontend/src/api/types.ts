@@ -160,3 +160,114 @@ export interface AIStatus {
   base_url: string | null
   free_tier: string | null
 }
+
+export type ScenarioOutcome = 'full' | 'partial' | 'blind'
+
+export interface ScenarioInfo {
+  id: string
+  name: string
+  tagline: string
+  narrative: string
+  difficulty: string
+  anchor: string
+  event_count: number
+  stage_count: number
+  rules_exercised: string[]
+  expected_outcome: ScenarioOutcome
+}
+
+export interface ScenarioStage {
+  key: string
+  label: string
+  tactic: string
+  technique: string
+  intent: string
+  expected_rules: string[]
+  event_count: number
+  detected: boolean
+  blind_spot: boolean
+  detection_rules: string[]
+}
+
+export interface ScenarioEvent {
+  index: number
+  event_id: string
+  timestamp: string
+  event_type: string
+  username: string
+  source_ip: string
+  hostname: string
+  resource: string | null
+  status: string | null
+  stage: string | null
+  stage_label: string | null
+  narrative: string | null
+  detection_rules: string[]
+}
+
+export interface ScenarioDetection {
+  rule_id: string
+  rule_name: string
+  severity: Severity
+  explanation: string
+  observed_count: number
+  risk_score: number
+  window_start: string
+  window_end: string
+  account: string | null
+  source_ip: string | null
+  evidence_event_ids: string[]
+  stage_keys: string[]
+  incident_id: string | null
+}
+
+export interface ScenarioIncident {
+  incident_id: string
+  title: string
+  severity: Severity
+  account: string | null
+  source_ip: string | null
+  rule_ids: string[]
+  finding_count: number
+  risk_score: number
+  first_seen: string
+  last_seen: string
+  in_console: boolean
+}
+
+export interface ScenarioRun {
+  scenario: ScenarioInfo
+  events: ScenarioEvent[]
+  detections: ScenarioDetection[]
+  incidents: ScenarioIncident[]
+  stages: ScenarioStage[]
+  detected_stages: number
+  total_stages: number
+  coverage_pct: number
+  blind_spots: string[]
+  false_positive_events: number
+  false_positive_detections: number
+  rule_ids: string[]
+  max_severity: Severity | null
+  verdict: string
+  verdict_detail: string
+  first_malicious_at: string | null
+  first_detection_at: string | null
+  mean_time_to_detect_seconds: number | null
+  expected_outcome: ScenarioOutcome
+  matches_expectation: boolean
+  committed: boolean
+  committed_event_count: number
+}
+
+export interface ScenarioCommitResponse {
+  scenario_id: string
+  events_added: number
+  events_existing: number
+  incident_ids: string[]
+}
+
+export interface ScenarioResetResponse {
+  scenario_id: string
+  events_removed: number
+}

@@ -79,10 +79,10 @@ Copy-Item (Join-Path $root "README.md") (Join-Path $outDir "README.md") -Force
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $outDir "LICENSE") -Force
 
 if ($Zip) {
-    $zip = Join-Path $root "dist\CyberShieldAI-windows-x64.zip"
-    if (Test-Path $zip) { Remove-Item $zip -Force }
-    Compress-Archive -Path (Join-Path $outDir "*") -DestinationPath $zip
-    Write-Host "Wrote $zip"
+    $zipPath = Join-Path $root "dist\CyberShieldAI-windows-x64.zip"
+    if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+    Compress-Archive -Path (Join-Path $outDir "*") -DestinationPath $zipPath
+    Write-Host "Wrote $zipPath"
 }
 
 $sizeMb = [math]::Round(
