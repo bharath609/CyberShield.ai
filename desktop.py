@@ -176,13 +176,16 @@ def _open_native_window(url: str, logger: logging.Logger) -> bool:
         logger.exception("pywebview is unavailable; using the browser fallback")
         return False
 
+    # Start maximized so the console always fits the current display work area.
+    # A fixed 1440x940 window overflows smaller laptops and high-DPI screens.
     try:
         webview.create_window(
             APP_TITLE,
             url,
             width=DEFAULT_WIDTH,
             height=DEFAULT_HEIGHT,
-            min_size=(1080, 720),
+            min_size=(900, 600),
+            maximized=True,
             background_color="#f4efe6",
         )
         logger.info("native window opened")
