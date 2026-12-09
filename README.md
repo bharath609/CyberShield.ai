@@ -31,6 +31,17 @@ Windows 11 and current Edge). The build is unsigned, so Windows SmartScreen may
 show a warning. To run from source instead, see
 [Quick start](#quick-start) below.
 
+## Project report
+
+A detailed report covering the differentiators, architecture, detection rules,
+AI guardrails, technology stack, validation, and limitations is available in
+[`docs/report`](docs/report):
+
+- [Markdown](docs/report/CyberShield-AI-Report.md) — reads on GitHub, diffs well
+- [PDF](docs/report/CyberShield-AI-Report.pdf) — 40-page formatted report
+- [Word](docs/report/CyberShield-AI-Report.docx) — editable version
+- [HTML](docs/report/CyberShield-AI-Report.html) — single-file, prints to PDF
+
 ## Screenshots
 
 ### Scenario Lab — live attack replay

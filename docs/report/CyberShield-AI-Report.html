@@ -1,0 +1,2218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>CyberShield AI — Project Report</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 17mm 18mm 17mm;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  body {
+    margin: 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #241f1b;
+    font-size: 10.4pt;
+    line-height: 1.55;
+    background: #ffffff;
+  }
+
+  a { color: #8c2f3d; text-decoration: none; }
+
+  /* ---------------- Cover ---------------- */
+  .cover {
+    min-height: 257mm;
+    padding: 26mm 20mm 18mm 20mm;
+    background: #F4EFE6;
+    border-top: 10mm solid #8c2f3d;
+    position: relative;
+    page-break-after: always;
+  }
+  .cover .mark {
+    width: 26mm; height: 26mm;
+    background: #8c2f3d;
+    color: #f4efe6;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-weight: 800;
+    font-size: 20pt;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 4mm;
+    letter-spacing: 1px;
+  }
+  .cover .kicker {
+    margin-top: 34mm;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 9pt;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #8c2f3d;
+    font-weight: 700;
+  }
+  .cover h1 {
+    font-size: 40pt;
+    line-height: 1.02;
+    margin: 6mm 0 4mm 0;
+    color: #241f1b;
+    letter-spacing: -0.02em;
+    border: 0;
+    padding: 0;
+    break-before: avoid;
+  }
+  .cover .sub {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 16pt;
+    font-weight: 600;
+    color: #4a3f35;
+    margin: 0 0 7mm 0;
+  }
+  .cover .tagline {
+    font-style: italic;
+    font-size: 12pt;
+    color: #6b6156;
+    max-width: 130mm;
+    margin-bottom: 18mm;
+  }
+  .cover .rule { height: 2px; background: #8c2f3d; width: 46mm; margin: 0 0 8mm 0; }
+  .cover .meta {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 9.6pt;
+    color: #4a3f35;
+    line-height: 1.9;
+  }
+  .cover .meta strong { color: #241f1b; }
+  .cover .foot {
+    position: absolute; left: 20mm; right: 20mm; bottom: 16mm;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 8pt; color: #8b8175;
+    border-top: 1px solid #d8cfc1; padding-top: 3mm;
+    display: flex; justify-content: space-between;
+  }
+
+  /* ---------------- Body ---------------- */
+  h2 {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 18pt;
+    color: #8c2f3d;
+    margin: 0 0 5mm 0;
+    padding-bottom: 2mm;
+    border-bottom: 1px solid #d8cfc1;
+    break-before: page;
+    break-after: avoid;
+  }
+  h2:first-of-type { break-before: auto; }
+  h2.no-break { break-before: auto; }
+  h3 {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 12.5pt;
+    color: #241f1b;
+    margin: 7mm 0 2.5mm 0;
+    break-after: avoid;
+  }
+  h4 {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 10.8pt;
+    color: #4a3f35;
+    margin: 5mm 0 2mm 0;
+    break-after: avoid;
+  }
+  p { margin: 0 0 3mm 0; }
+  strong { color: #1d1915; }
+  em { color: #4a3f35; }
+  ul, ol { margin: 0 0 3mm 0; padding-left: 6mm; }
+  li { margin-bottom: 1.2mm; }
+  hr { border: 0; border-top: 1px solid #d8cfc1; margin: 6mm 0; }
+  /* A rule directly before a section heading would land alone on its own page. */
+  hr:has(+ h2) { display: none; }
+
+  blockquote {
+    margin: 5mm 0;
+    padding: 3.5mm 5mm;
+    background: #f7f2ea;
+    border-left: 3px solid #8c2f3d;
+    color: #3a312a;
+    font-size: 10.6pt;
+  }
+  blockquote p { margin: 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 3mm 0 5mm 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 8.2pt;
+    line-height: 1.35;
+    break-inside: auto;
+  }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th {
+    background: #8c2f3d;
+    color: #fbf8f2;
+    text-align: left;
+    font-weight: 650;
+    padding: 2mm 2.2mm;
+    border: 1px solid #7a2834;
+  }
+  td {
+    padding: 1.8mm 2.2mm;
+    border: 1px solid D8CFC1;
+    vertical-align: top;
+  }
+  tbody tr:nth-child(even) td { background: #faf6ef; }
+  table.keep { break-inside: avoid; }
+
+  pre {
+    background: #f7f2ea;
+    border: 1px solid D8CFC1;
+    border-radius: 2mm;
+    padding: 3.5mm 4mm;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 7.4pt;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    break-inside: avoid;
+    margin: 3mm 0 5mm 0;
+  }
+  code {
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 0.88em;
+    background: #f1ebe1;
+    padding: 0.2mm 1mm;
+    border-radius: 1mm;
+  }
+  pre code { background: transparent; padding: 0; font-size: 1em; }
+
+  .toc-note {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 8.5pt;
+    color: #6b6156;
+  }
+
+  .arch {
+    margin: 4mm 0 6mm 0;
+    break-inside: avoid;
+  }
+  .arch svg { width: 100%; height: auto; }
+</style>
+</head>
+<body>
+  <section class="cover">
+    <div class="mark">CS</div>
+    <div class="kicker">Project report · Technical dossier</div>
+    <h1>CyberShield AI</h1>
+    <div class="sub">A local, defensive security-operations console<br/>with an honest blind-spot lab</div>
+    <div class="rule"></div>
+    <div class="tagline">
+      Detection you can inspect. Coverage you can measure. Blind spots you can see.
+    </div>
+    <div class="meta">
+      <div><strong>Version</strong> &nbsp;1.0.0</div>
+      <div><strong>Date</strong> &nbsp;December 2026</div>
+      <div><strong>License</strong> &nbsp;MIT</div>
+      <div><strong>Repository</strong> &nbsp;github.com/bharath609/CyberShield.ai</div>
+      <div><strong>Download</strong> &nbsp;github.com/bharath609/CyberShield.ai/releases/latest</div>
+    </div>
+    <div class="foot">
+      <span>CyberShield AI — Project Report</span>
+      <span>Defensive analysis only</span>
+    </div>
+  </section>
+
+  
+<h2 id="document-control">Document control</h2>
+<table class="keep">
+<thead>
+<tr>
+<th>Item</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Document type</td>
+<td>Project report, technical dossier, and public explainer</td>
+</tr>
+<tr>
+<td>Product</td>
+<td>CyberShield AI v1.0.0</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>Released; CI green; 41 automated tests passing</td>
+</tr>
+<tr>
+<td>Audience</td>
+<td>Project owner, students, educators, blue teams, reviewers, general public</td>
+</tr>
+<tr>
+<td>Scope</td>
+<td>Purpose, differentiators, architecture, technology, validation, limitations, roadmap</td>
+</tr>
+<tr>
+<td>License</td>
+<td>MIT (free to use, modify, and share)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="table-of-contents" class="no-break">Table of contents</h2>
+<ol>
+<li><a href="#1-executive-summary">Executive summary</a></li>
+<li><a href="#2-the-problem-it-solves">The problem it solves</a></li>
+<li><a href="#3-what-cybershield-ai-is">What CyberShield AI is</a></li>
+<li><a href="#4-the-differentiator-scenario-lab">The differentiator: Scenario Lab</a></li>
+<li><a href="#5-how-it-compares-with-other-security-tools">How it compares with other security tools</a></li>
+<li><a href="#6-architecture-and-data-flow">Architecture and data flow</a></li>
+<li><a href="#7-the-detection-engine">The detection engine</a></li>
+<li><a href="#8-the-optional-ai-layer">The optional AI layer</a></li>
+<li><a href="#9-technology-stack">Technology stack</a></li>
+<li><a href="#10-security-privacy-and-safety">Security, privacy, and safety</a></li>
+<li><a href="#11-who-it-is-useful-for">Who it is useful for</a></li>
+<li><a href="#12-validation-and-quality">Validation and quality</a></li>
+<li><a href="#13-limitations-and-honest-boundaries">Limitations and honest boundaries</a></li>
+<li><a href="#14-roadmap">Roadmap</a></li>
+<li><a href="#15-getting-started">Getting started</a></li>
+<li><a href="#16-how-to-explain-the-project">How to explain the project</a></li>
+<li><a href="#17-conclusion">Conclusion</a></li>
+<li><a href="#appendix-a--api-reference">Appendix A — API reference</a></li>
+<li><a href="#appendix-b--scenario-stage-detail">Appendix B — Scenario stage detail</a></li>
+<li><a href="#appendix-c--configuration-reference">Appendix C — Configuration reference</a></li>
+<li><a href="#appendix-d--repository-map">Appendix D — Repository map</a></li>
+<li><a href="#appendix-e--glossary">Appendix E — Glossary</a></li>
+<li><a href="#references">References</a></li>
+</ol>
+<hr />
+<h2 id="1-executive-summary">1. Executive summary</h2>
+<p>CyberShield AI is a <strong>self-contained security-operations console</strong> that runs on a single laptop with no cloud account, no database server, no paid API, and no mandatory AI key. It ingests normalized security events, runs deterministic detection rules, correlates findings into incidents, and lets an analyst triage those incidents in a purpose-built web interface.</p>
+<p>Most security tools are built for organisations with budgets, data pipelines, and specialist staff. Most student projects stop at a dashboard mock-up. CyberShield AI deliberately occupies the space between them: <strong>a real, working detection pipeline that is small enough to understand, honest enough to show its own blind spots, and polished enough to demonstrate.</strong></p>
+<p>Its defining feature is the <strong>Scenario Lab</strong>. Four synthetic intrusions are replayed event-by-event through the <em>real</em> rule engine — not through a scripted animation — and the console reports which kill-chain stages were detected, which were missed, how quickly detection happened, and how many false positives were produced. One scenario deliberately scores <strong>0% coverage</strong>. That is not a bug; it is the point. The lab demonstrates what the rules see <em>and</em> what they cannot see.</p>
+<h3 id="key-facts">Key facts</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Version</td>
+<td>1.0.0</td>
+</tr>
+<tr>
+<td>Rules</td>
+<td>5 deterministic detections across authentication and access</td>
+</tr>
+<tr>
+<td>Scenario Lab replays</td>
+<td>4 (coverage 100%, 33%, 50%, 0%)</td>
+</tr>
+<tr>
+<td>Demo dataset</td>
+<td>64 events, 6 accounts, 16 sources, 5 hosts</td>
+</tr>
+<tr>
+<td>Demo results</td>
+<td>6 findings, 6 incidents, 5 rule hits</td>
+</tr>
+<tr>
+<td>Automated tests</td>
+<td>41, all passing</td>
+</tr>
+<tr>
+<td>Backend size</td>
+<td>25 Python files, ~4,585 lines</td>
+</tr>
+<tr>
+<td>Frontend size</td>
+<td>17 TypeScript/TSX files, ~2,755 lines; ~1,768 lines of CSS</td>
+</tr>
+<tr>
+<td>Dependencies</td>
+<td>FastAPI, SQLAlchemy, SQLite, React, Vite, PyInstaller, PyWebView</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>£0 / $0 to run; AI is optional and free-tier compatible</td>
+</tr>
+<tr>
+<td>Distribution</td>
+<td>Portable Windows x64 zip; source available under MIT</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-one-sentence-pitch">The one-sentence pitch</h3>
+<blockquote>
+<p>CyberShield AI is a free, local SOC-in-a-box that detects real attack patterns with transparent rules, then proves how good those rules are — including where they fail — by replaying attacks through the actual engine.</p>
+</blockquote>
+<hr />
+<h2 id="2-the-problem-it-solves">2. The problem it solves</h2>
+<h3 id="21-security-operations-is-closed-to-most-people">2.1 Security operations is closed to most people</h3>
+<p>Enterprise security operations centres depend on a stack that most individuals and small teams cannot afford or operate:</p>
+<ul>
+<li>A SIEM or data lake for log storage and search.</li>
+<li>Log shippers and agents on every endpoint and server.</li>
+<li>Detection content written by specialist engineers.</li>
+<li>A ticketing or case-management workflow.</li>
+<li>A team available around the clock.</li>
+<li>A budget for licences, compute, and training.</li>
+</ul>
+<p>The result is that a student, a career switcher, a small charity, or an IT generalist can read about detection engineering but rarely <strong>run</strong> an end-to-end pipeline, change a threshold, and see the effect immediately.</p>
+<h3 id="22-alert-volume-and-alert-fatigue">2.2 Alert volume and alert fatigue</h3>
+<p>Real SOC teams are overwhelmed by alerts. Vendor tools often optimise for "catching everything", which produces noise, duplicate alerts, and analyst burnout. A detection is only useful if it is:</p>
+<ul>
+<li><strong>Explainable</strong> — an analyst can see exactly which events caused it.</li>
+<li><strong>Tunable</strong> — thresholds and allowlists are visible and adjustable.</li>
+<li><strong>Measurable</strong> — the team knows its coverage and its gaps.</li>
+</ul>
+<p>CyberShield AI treats these as product requirements, not afterthoughts. Every finding carries its evidence event IDs, a plain-language explanation, and a transparent risk score.</p>
+<h3 id="23-the-ai-trust-problem">2.3 The AI trust problem</h3>
+<p>Large language models are now bolted onto every security product. That creates three risks:</p>
+<ol>
+<li><strong>Hallucination</strong> — a model invents an event, an attacker, or a conclusion.</li>
+<li><strong>Opacity</strong> — the model becomes the source of truth, and nobody can reproduce its reasoning.</li>
+<li><strong>Data leakage</strong> — telemetry is sent to a third party without a clear boundary.</li>
+</ol>
+<p>CyberShield AI takes the opposite position: <strong>deterministic rules are the source of truth, and AI is an optional writing assistant.</strong> Turning AI off changes nothing about detection. Turning it on only rewords an explanation that already exists, under schema validation, with a deterministic fallback on any failure.</p>
+<h3 id="24-demos-that-lie">2.4 Demos that lie</h3>
+<p>Many security demos are theatre. A scripted animation shows "attack detected" regardless of whether any detection logic ran. Metrics are hard-coded. Coverage is claimed rather than measured.</p>
+<p>The Scenario Lab was built specifically to avoid this. The replay calls the same <code>detect_all()</code> function used by the production ingestion path. If a rule is broken, the scenario fails. If coverage is poor, the scorecard says so. The lab is therefore both a demo and a <strong>regression test for detection quality</strong>.</p>
+<h3 id="25-design-principles">2.5 Design principles</h3>
+<p>The project follows six principles:</p>
+<table class="keep">
+<thead>
+<tr>
+<th>Principle</th>
+<th>Practical consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local-first</td>
+<td>One process, one SQLite file, no external services</td>
+</tr>
+<tr>
+<td>Deterministic truth</td>
+<td>Same events + same config = same findings, every time</td>
+</tr>
+<tr>
+<td>AI is optional</td>
+<td>Full functionality with no key; validated, cached, fallback-safe</td>
+</tr>
+<tr>
+<td>Sandbox by default</td>
+<td>Scenarios never write to the console unless explicitly committed</td>
+</tr>
+<tr>
+<td>Honest measurement</td>
+<td>Coverage and blind spots are computed, including a 0% case</td>
+</tr>
+<tr>
+<td>Defensive only</td>
+<td>No exploitation, credential theft, evasion, persistence, or destructive action</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-what-cybershield-ai-is">3. What CyberShield AI is</h2>
+<h3 id="31-capability-overview">3.1 Capability overview</h3>
+<p>CyberShield AI provides a complete, if deliberately compact, detection-and-triage workflow:</p>
+<p><strong>Ingestion</strong></p>
+<ul>
+<li>Accepts single events or batches as JSON.</li>
+<li>Accepts CSV or JSON file uploads with a size and row limit.</li>
+<li>Ships with a synthetic demo dataset.</li>
+<li>Normalizes timestamps to UTC, validates IP addresses, event types, and metadata limits.</li>
+</ul>
+<p><strong>Detection</strong></p>
+<ul>
+<li>Five deterministic rules covering brute force, password spraying, successful login after failures, out-of-hours privilege changes, and sensitive-resource access outside an allowlist.</li>
+<li>Stable finding keys make repeated runs idempotent.</li>
+<li>Findings carry severity, explanation, observed count, time window, account, source IP, evidence IDs, and a risk score.</li>
+</ul>
+<p><strong>Correlation</strong></p>
+<ul>
+<li>Findings are grouped by account and source IP within a configurable window.</li>
+<li>Each group becomes an incident with a lead finding, severity, rule set, first/last seen, and risk score.</li>
+<li>Incident IDs are deterministic hashes, so the same activity maps to the same incident across runs.</li>
+</ul>
+<p><strong>Triage</strong></p>
+<ul>
+<li>Incident list with severity and status filters.</li>
+<li>Detail view with timeline, evidence events, correlated findings, investigation checklist, and analyst notes.</li>
+<li>Status workflow: <code>new</code>, <code>reviewing</code>, <code>resolved</code>.</li>
+<li>Sanitized incident export.</li>
+</ul>
+<p><strong>Analytics</strong></p>
+<ul>
+<li>Dashboard with event volume, incidents by severity, open incidents, high-severity count, and rule activity.</li>
+<li>Range selector (for example 7, 30, or 90 days).</li>
+</ul>
+<p><strong>Scenario Lab</strong></p>
+<ul>
+<li>Four attack replays with live counters, stage coverage, blind spots, time-to-detect, and false-positive measurement.</li>
+<li>Sandbox by default; explicit commit and reset.</li>
+</ul>
+<p><strong>Optional AI</strong></p>
+<ul>
+<li>On-demand incident explanation through any OpenAI-compatible endpoint.</li>
+<li>Cached, schema-validated output with deterministic fallback.</li>
+</ul>
+<p><strong>Desktop delivery</strong></p>
+<ul>
+<li>Portable Windows application that serves the API and the compiled React console from one process.</li>
+<li>Native WebView2 window, maximized to fit the screen, with a browser fallback.</li>
+</ul>
+<h3 id="32-a-day-in-the-app">3.2 A day in the app</h3>
+<p>A typical session looks like this:</p>
+<ol>
+<li>Open the desktop app. It starts the local API, opens the console, and loads the existing SQLite database.</li>
+<li>On first use, click <strong>Load demo data</strong> to ingest 64 synthetic events.</li>
+<li>The dashboard shows 6 incidents and 6 findings, with severity and event-volume charts.</li>
+<li>Open an incident. Review the correlated findings, the evidence events, and the investigation checklist. Add a note and move it to <code>reviewing</code>.</li>
+<li>Optionally, request an AI explanation. If no key is configured, the deterministic explanation is shown instead.</li>
+<li>Open <strong>Scenario Lab</strong>. Replay an attack. Watch events, detections, incidents, and stage coverage accumulate.</li>
+<li>Commit a scenario to the live console to practise triage on it, then reset to remove it cleanly.</li>
+<li>Export the incident report for a handover or a write-up.</li>
+</ol>
+<h3 id="33-what-is-deliberately-out-of-scope">3.3 What is deliberately out of scope</h3>
+<p>CyberShield AI is <strong>not</strong>:</p>
+<ul>
+<li>A production SIEM or a replacement for Splunk, Microsoft Sentinel, Elastic, or Wazuh.</li>
+<li>An endpoint agent, network sensor, or log shipper.</li>
+<li>An intrusion-prevention or automated-response system.</li>
+<li>A malware analysis sandbox.</li>
+<li>An offensive tool.</li>
+</ul>
+<p>This boundary is a feature. It keeps the project safe, understandable, and honest about what it demonstrates.</p>
+<hr />
+<h2 id="4-the-differentiator-scenario-lab">4. The differentiator: Scenario Lab</h2>
+<h3 id="41-why-a-replay-lab">4.1 Why a replay lab</h3>
+<p>A dashboard can show that incidents exist. It cannot easily show <strong>whether the detection logic is any good</strong>. The Scenario Lab answers that question directly:</p>
+<ul>
+<li>Which stages of a known attack were seen?</li>
+<li>Which were missed?</li>
+<li>How long did detection take?</li>
+<li>Did the rules produce false positives on benign activity?</li>
+<li>Does the result match the scenario's expected outcome?</li>
+</ul>
+<p>This turns detection quality from a claim into a measurement.</p>
+<h3 id="42-how-it-works-computed-not-scripted">4.2 How it works — computed, not scripted</h3>
+<p>Each scenario is a Python definition containing:</p>
+<ul>
+<li>Metadata: name, tagline, narrative, difficulty, expected outcome.</li>
+<li>Kill-chain stages: label, tactic, MITRE technique, intent, and the rules expected to cover them.</li>
+<li>A list of synthetic events with timestamps, event types, accounts, sources, hosts, resources, and narratives.</li>
+</ul>
+<p>When a replay runs, the backend:</p>
+<ol>
+<li>Materializes the scenario events as in-memory event objects with stable IDs (<code>scn-&lt;scenario&gt;-NNN</code>).</li>
+<li>Calls the <strong>same deterministic engine</strong> used for real ingestion.</li>
+<li>Maps each finding back to stages using the evidence event IDs.</li>
+<li>Marks a stage as detected if any finding covers at least one of its events.</li>
+<li>Marks a stage as a blind spot if it has no covering finding.</li>
+<li>Groups findings into incidents using the same correlation logic.</li>
+<li>Computes coverage, time-to-detect, and false-positive counters.</li>
+<li>Returns the full replay to the UI for animation.</li>
+</ol>
+<p>Nothing is written to the console unless the user explicitly commits. The result is reproducible: the same scenario and configuration produce the same detections and coverage every time.</p>
+<h3 id="43-the-four-scenarios">4.3 The four scenarios</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Difficulty</th>
+<th style="text-align: right;">Stages</th>
+<th style="text-align: right;">Events</th>
+<th style="text-align: right;">Coverage</th>
+<th style="text-align: right;">Detections</th>
+<th style="text-align: right;">Incidents</th>
+<th style="text-align: right;">Mean time to detect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Credential stuffing → account takeover</td>
+<td>Guided</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;"><strong>100%</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">50 s</td>
+</tr>
+<tr>
+<td>Insider data grab</td>
+<td>Intermediate</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;"><strong>33%</strong></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">240 s</td>
+</tr>
+<tr>
+<td>Privilege escalation window</td>
+<td>Advanced</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;"><strong>50%</strong></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">720 s</td>
+</tr>
+<tr>
+<td>Low-and-slow reconnaissance</td>
+<td>Adversarial</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;"><strong>0%</strong></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Account takeover</strong> exercises the full chain: password spraying, brute force, a successful session, privilege escalation, and sensitive collection. Every stage is covered.</p>
+<p><strong>Insider data grab</strong> uses valid credentials and no failed logins. Only the sensitive-collection stage is caught; valid access and non-sensitive staging are blind spots.</p>
+<p><strong>Privilege escalation window</strong> catches the out-of-hours grant and the sensitive access, but misses the valid session and the grant hidden inside the maintenance window.</p>
+<p><strong>Low-and-slow reconnaissance</strong> is deliberately invisible: distributed attempts stay under thresholds, the grant occurs inside the maintenance window, and the data access is allowlisted. Coverage is 0%.</p>
+<h3 id="44-reading-the-scorecard">4.4 Reading the scorecard</h3>
+<p>The UI reports more than a percentage:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coverage</td>
+<td>Share of kill-chain stages with at least one detection</td>
+</tr>
+<tr>
+<td>Blind spots</td>
+<td>Named stages with no detection, including MITRE technique</td>
+</tr>
+<tr>
+<td>Detections</td>
+<td>Findings produced by the real engine, with rule and severity</td>
+</tr>
+<tr>
+<td>Incidents</td>
+<td>How the console would correlate those findings</td>
+</tr>
+<tr>
+<td>Mean time to detect</td>
+<td>Seconds between first malicious event and first detection</td>
+</tr>
+<tr>
+<td>False-positive events</td>
+<td>Benign events touched by a finding</td>
+</tr>
+<tr>
+<td>False-positive detections</td>
+<td>Findings that include benign events</td>
+</tr>
+<tr>
+<td>Verdict</td>
+<td>Human-readable summary: full, partial, or blind spot</td>
+</tr>
+<tr>
+<td>Expectation match</td>
+<td>Whether the result matches the scenario's declared outcome</td>
+</tr>
+</tbody>
+</table>
+<h3 id="45-why-0-is-the-best-demo">4.5 Why 0% is the best demo</h3>
+<p>A demo that always shows 100% teaches nothing. The 0% scenario makes three valuable points at once:</p>
+<ol>
+<li><strong>Threshold-based detection has edges.</strong> Distributed, low-volume activity slips under burst thresholds.</li>
+<li><strong>Allowlists create blind spots.</strong> An allowlisted account can still be abused.</li>
+<li><strong>Time windows create blind spots.</strong> An attacker who waits for the maintenance window is invisible to an out-of-hours rule.</li>
+</ol>
+<p>For an educator, this is a ready-made lesson. For an analyst, it is a communication tool: show management a concrete gap instead of arguing in the abstract. For a reviewer, it proves the project is measuring honestly rather than claiming perfection.</p>
+<h3 id="46-sandbox-versus-commit">4.6 Sandbox versus commit</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Mode</th>
+<th>What happens</th>
+<th>When to use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Run (default)</td>
+<td>Computed in memory; console unchanged</td>
+<td>Demos, teaching, testing rule changes</td>
+</tr>
+<tr>
+<td>Commit</td>
+<td>Scenario events are persisted, then detection and correlation run</td>
+<td>Practise triage on realistic data</td>
+</tr>
+<tr>
+<td>Reset</td>
+<td>Scenario events are deleted by prefix, then detection re-runs</td>
+<td>Return to a clean console</td>
+</tr>
+</tbody>
+</table>
+<p>Commit is idempotent: running it twice does not duplicate events. Reset removes stale findings and incidents as well as the events.</p>
+<h3 id="47-a-two-minute-demo-script">4.7 A two-minute demo script</h3>
+<ol>
+<li><strong>Dashboard (20 s).</strong> "This is a working SOC console. Sixty-four events became six findings and six incidents using five transparent rules."</li>
+<li><strong>Scenario Lab (40 s).</strong> "This is not a scripted animation. Each replay runs the real engine. Watch the counters and the kill-chain rail."</li>
+<li><strong>Run account takeover (30 s).</strong> "Five stages, five detections, full coverage, mean time to detect 50 seconds."</li>
+<li><strong>Run low-and-slow (20 s).</strong> "Zero percent. Deliberately. The rules cannot see distributed attempts, maintenance-window changes, and allowlisted access. That honesty is the feature."</li>
+<li><strong>Incident detail (10 s).</strong> "Every finding shows its evidence events, an explanation, and a risk score. AI is optional and never overrides the rules."</li>
+</ol>
+<hr />
+<h2 id="5-how-it-compares-with-other-security-tools">5. How it compares with other security tools</h2>
+<h3 id="51-category-not-competitor">5.1 Category, not competitor</h3>
+<p>CyberShield AI should not be compared naively with enterprise SIEM platforms. They solve different problems at different scales. The useful comparison is about <strong>accessibility, transparency, and purpose</strong>.</p>
+<table class="keep">
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Commercial SIEM (Splunk, Sentinel, QRadar)</th>
+<th>Open-source SIEM (Wazuh, Elastic)</th>
+<th>Network IDS (Suricata, Zeek)</th>
+<th>Typical student project</th>
+<th>CyberShield AI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cost</td>
+<td>Licence + compute</td>
+<td>Free software, operational cost</td>
+<td>Free software</td>
+<td>Free</td>
+<td><strong>Free, local, no services</strong></td>
+</tr>
+<tr>
+<td>Setup</td>
+<td>Weeks to months</td>
+<td>Days to weeks</td>
+<td>Hours</td>
+<td>Minutes</td>
+<td><strong>Minutes; portable exe</strong></td>
+</tr>
+<tr>
+<td>Detection logic</td>
+<td>Proprietary + custom</td>
+<td>Rules + modules</td>
+<td>Signatures</td>
+<td>Mock or none</td>
+<td><strong>5 transparent rules, tunable</strong></td>
+</tr>
+<tr>
+<td>Explainability</td>
+<td>Varies</td>
+<td>Good but complex</td>
+<td>Signature-level</td>
+<td>Low</td>
+<td><strong>Evidence IDs + plain language</strong></td>
+</tr>
+<tr>
+<td>AI</td>
+<td>Increasingly embedded</td>
+<td>Optional integrations</td>
+<td>Rare</td>
+<td>Often fake</td>
+<td><strong>Optional, validated, cached, fallback</strong></td>
+</tr>
+<tr>
+<td>Coverage measurement</td>
+<td>Add-on / consulting</td>
+<td>Partial</td>
+<td>Signature testing</td>
+<td>Claimed</td>
+<td><strong>Computed, including blind spots</strong></td>
+</tr>
+<tr>
+<td>Attack replay</td>
+<td>Expensive simulation tools</td>
+<td>Limited</td>
+<td>PCAP replay</td>
+<td>Scripted animation</td>
+<td><strong>Real-engine replay + scorecard</strong></td>
+</tr>
+<tr>
+<td>Best fit</td>
+<td>Large enterprise</td>
+<td>Organised IT team</td>
+<td>Network monitoring</td>
+<td>Learning basics</td>
+<td><strong>Learning, demos, small-team practice</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-the-unique-combination">5.2 The unique combination</h3>
+<p>Individual features exist elsewhere. The distinctive part is the <strong>combination</strong>:</p>
+<ol>
+<li>A complete ingest → detect → correlate → triage pipeline.</li>
+<li>Fully deterministic and reproducible.</li>
+<li>Zero-cost, local-first, privacy-preserving deployment.</li>
+<li>A portable desktop build with no server required.</li>
+<li>An attack-replay lab that uses the production engine.</li>
+<li>An honest coverage scorecard that includes a deliberate 0% case.</li>
+<li>An optional AI layer with hard guardrails and deterministic fallback.</li>
+</ol>
+<p>A learner can read the whole codebase. An analyst can change a threshold and immediately see the effect on coverage. A presenter can demonstrate both strength and weakness in the same session. That is an unusual package.</p>
+<h3 id="53-what-cybershield-ai-does-better-than-a-general-purpose-siem-for-its-audience">5.3 What CyberShield AI does better than a general-purpose SIEM, for its audience</h3>
+<ul>
+<li><strong>Time to first insight.</strong> Download, extract, run, load demo data. No ingestion pipeline required.</li>
+<li><strong>Understanding.</strong> Five rules, one process, one database, one UI. The whole system fits in a person's head.</li>
+<li><strong>Teaching detection trade-offs.</strong> The Scenario Lab makes false negatives and false positives visible.</li>
+<li><strong>Privacy.</strong> No telemetry leaves the machine unless the user explicitly enables a remote AI provider.</li>
+<li><strong>Cost.</strong> Zero. Not "free tier with limits" — actually zero for the core product.</li>
+</ul>
+<h3 id="54-what-a-real-siem-does-better">5.4 What a real SIEM does better</h3>
+<ul>
+<li>Scale: millions of events per day, distributed storage, long retention.</li>
+<li>Integrations: hundreds of log sources, agents, and connectors.</li>
+<li>Governance: RBAC, audit trails, compliance reporting, high availability.</li>
+<li>Response: SOAR playbooks, case management, threat intelligence enrichment.</li>
+<li>Detection content: large rule libraries maintained by vendors and communities.</li>
+</ul>
+<p>CyberShield AI does not try to match these. It tries to make the core ideas <strong>accessible and demonstrable</strong>.</p>
+<hr />
+<h2 id="6-architecture-and-data-flow">6. Architecture and data flow</h2>
+<h3 id="61-component-map">6.1 Component map</h3>
+
+<div class="arch">
+<svg viewBox="0 0 900 520" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8c2f3d"/>
+    </marker>
+  </defs>
+
+  <rect x="12" y="12" width="876" height="420" rx="10" fill="#fbf8f2" stroke="#d8cfc1" stroke-dasharray="7 5"/>
+  <text x="34" y="44" font-size="13" font-weight="700" fill="#8c2f3d" letter-spacing="1.2">DESKTOP APPLICATION · ONE PROCESS</text>
+
+  <!-- UI -->
+  <rect x="40" y="92" width="250" height="170" rx="8" fill="#ffffff" stroke="#8c2f3d" stroke-width="1.6"/>
+  <text x="62" y="124" font-size="16" font-weight="700" fill="#241f1b">React + TypeScript UI</text>
+  <text x="62" y="147" font-size="12" fill="#6b6156">Vite production build</text>
+  <text x="62" y="176" font-size="12.5" fill="#4a3f35">Dashboard · Incidents</text>
+  <text x="62" y="196" font-size="12.5" fill="#4a3f35">Events · Rules</text>
+  <text x="62" y="216" font-size="12.5" fill="#4a3f35">Scenario Lab</text>
+  <text x="62" y="240" font-size="11" fill="#8b8175">served by the same process</text>
+
+  <!-- FastAPI -->
+  <rect x="360" y="66" width="500" height="330" rx="8" fill="#f7f2ea" stroke="#c9b8a8"/>
+  <text x="382" y="94" font-size="16" font-weight="700" fill="#241f1b">FastAPI application</text>
+  <text x="382" y="114" font-size="12" fill="#6b6156">REST API · SPA hosting · health checks</text>
+
+  <rect x="390" y="128" width="440" height="72" rx="6" fill="#ffffff" stroke="#d8cfc1"/>
+  <text x="410" y="155" font-size="14" font-weight="600" fill="#241f1b">Detection engine</text>
+  <text x="410" y="176" font-size="11.5" fill="#6b6156">5 deterministic rules + incident correlation</text>
+
+  <rect x="390" y="232" width="440" height="72" rx="6" fill="#ffffff" stroke="#d8cfc1"/>
+  <text x="410" y="259" font-size="14" font-weight="600" fill="#241f1b">SQLAlchemy + SQLite</text>
+  <text x="410" y="280" font-size="11.5" fill="#6b6156">events · findings · incidents · notes</text>
+
+  <rect x="390" y="336" width="440" height="60" rx="6" fill="#ffffff" stroke="#d8cfc1" stroke-dasharray="5 4"/>
+  <text x="410" y="362" font-size="14" font-weight="600" fill="#241f1b">Optional AI adapter</text>
+  <text x="410" y="382" font-size="11.5" fill="#6b6156">OpenAI-compatible · off by default · validated + cached</text>
+
+  <!-- UI <-> API -->
+  <line x1="290" y1="177" x2="360" y2="177" stroke="#8c2f3d" stroke-width="1.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="296" y="166" font-size="10.5" fill="#8c2f3d" font-weight="600">HTTP / JSON</text>
+
+  <!-- Detection -> DB -->
+  <line x1="610" y1="200" x2="610" y2="232" stroke="#8c2f3d" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="620" y="221" font-size="10.5" fill="#6b6156">persist</text>
+
+  <!-- DB -> AI -->
+  <line x1="610" y1="304" x2="610" y2="336" stroke="#8c2f3d" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="620" y="325" font-size="10.5" fill="#6b6156">on request</text>
+
+  <text x="34" y="466" font-size="12" fill="#4a3f35">Data stays local: <tspan font-weight="600">cybershield.db · logs · optional .env</tspan></text>
+  <text x="34" y="488" font-size="11" fill="#8b8175">No cloud account · no telemetry · no API key required</text>
+</svg>
+</div>
+
+<h3 id="62-request-and-data-flow">6.2 Request and data flow</h3>
+<p><strong>Ingestion path</strong></p>
+<ol>
+<li>A request arrives at <code>POST /api/v1/events</code>, <code>/events/upload</code>, or <code>/demo/load</code>.</li>
+<li>Normalization validates event type, timestamp, IP, account, host, resource, status, and metadata.</li>
+<li>Events are persisted in SQLite.</li>
+<li>Detection runs over the current event set.</li>
+<li>Findings are upserted by stable key; stale findings are removed.</li>
+<li>Findings are correlated into incidents by account and source.</li>
+<li>Metrics and incident views read from the same database.</li>
+</ol>
+<p><strong>Replay path</strong></p>
+<ol>
+<li><code>GET /api/v1/scenarios</code> returns the catalogue.</li>
+<li><code>GET /api/v1/scenarios/{id}/run</code> materializes the scenario in memory.</li>
+<li>The same <code>detect_all()</code> function runs.</li>
+<li>Findings are mapped back to stages and correlated.</li>
+<li>Coverage, blind spots, time-to-detect, and false positives are computed.</li>
+<li>Nothing is persisted unless <code>POST /commit</code> is called.</li>
+</ol>
+<p><strong>AI path</strong></p>
+<ol>
+<li><code>POST /api/v1/incidents/{id}/explain</code> builds a bounded evidence packet.</li>
+<li>If AI is disabled or unconfigured, a deterministic explanation is returned.</li>
+<li>If enabled, the provider is called with a strict prompt and JSON mode.</li>
+<li>The response is schema-validated, filtered against real IDs, and cached.</li>
+<li>On timeout, rate limit, auth failure, or bad output, the deterministic explanation is returned.</li>
+</ol>
+<h3 id="63-determinism-and-idempotency">6.3 Determinism and idempotency</h3>
+<p>Three design choices make the system trustworthy:</p>
+<ul>
+<li><strong>Stable finding keys</strong> combine rule ID, account, source IP, and a time bucket. Re-running detection updates the same finding rather than duplicating it.</li>
+<li><strong>Deterministic incident IDs</strong> hash account, source, and time bucket. The same activity always maps to the same incident.</li>
+<li><strong>Stale cleanup</strong> removes findings and incidents that no longer have supporting events, which keeps the console consistent after data corrections or scenario resets.</li>
+</ul>
+<h3 id="64-desktop-packaging">6.4 Desktop packaging</h3>
+<p>The desktop build uses PyInstaller in one-folder mode. At runtime:</p>
+<ul>
+<li>The app determines its writable directory next to the executable.</li>
+<li>The FastAPI server starts in a background thread on <code>127.0.0.1</code> with an available port.</li>
+<li>A health check confirms readiness before the window opens.</li>
+<li>PyWebView opens a WebView2 window, maximized to the screen work area.</li>
+<li>The React build is served by the same process, so there is no separate frontend server.</li>
+<li>If WebView2 or PyWebView fails, the app falls back to the system browser plus a small control window.</li>
+<li>Data (SQLite, logs, optional <code>.env</code>) stays in the app folder and persists between launches.</li>
+</ul>
+<p>This is why the application can be distributed as a zip and run with a double-click, without Python, Node, or Docker on the target machine.</p>
+<hr />
+<h2 id="7-the-detection-engine">7. The detection engine</h2>
+<h3 id="71-event-model">7.1 Event model</h3>
+<p>Events use a small, explicit schema:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>event_id</code></td>
+<td>Stable identifier</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>UTC timestamp</td>
+</tr>
+<tr>
+<td><code>event_type</code></td>
+<td><code>login_failed</code>, <code>login_success</code>, <code>file_access</code>, <code>privilege_change</code>, <code>process_start</code>, <code>other</code></td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>Account involved</td>
+</tr>
+<tr>
+<td><code>source_ip</code></td>
+<td>Source address (validated)</td>
+</tr>
+<tr>
+<td><code>hostname</code></td>
+<td>Host involved</td>
+</tr>
+<tr>
+<td><code>resource</code></td>
+<td>Optional file, share, or system</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>Optional outcome</td>
+</tr>
+<tr>
+<td><code>metadata</code></td>
+<td>Bounded key/value context</td>
+</tr>
+</tbody>
+</table>
+<h3 id="72-rule-catalogue">7.2 Rule catalogue</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Logic</th>
+<th>Default threshold</th>
+<th>Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUTH-001</td>
+<td>Repeated failed logins for one account</td>
+<td>≥ N failures for the same account and source within a window</td>
+<td>10 failures / 5 min</td>
+<td>High</td>
+</tr>
+<tr>
+<td>AUTH-002</td>
+<td>Login attempts across multiple accounts</td>
+<td>≥ N distinct accounts targeted from one source within a window</td>
+<td>5 accounts / 5 min</td>
+<td>High</td>
+</tr>
+<tr>
+<td>AUTH-003</td>
+<td>Successful login after a failed-login burst</td>
+<td>≥ N failures followed by a success for the same account and source within a lookahead</td>
+<td>5 failures / 5 min, 10 min lookahead</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>ACCESS-001</td>
+<td>Privilege change outside maintenance window</td>
+<td>Any privilege change outside the configured UTC maintenance window</td>
+<td>02:00–04:00 UTC</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>ACCESS-002</td>
+<td>Sensitive resource access outside allowlist</td>
+<td>Access to a sensitive resource by an account not on its allowlist</td>
+<td>Configurable list</td>
+<td>Medium</td>
+</tr>
+</tbody>
+</table>
+<p>Every rule returns the same structure: rule ID and name, severity, explanation, observed count, window start and end, account, source, evidence event IDs, and risk score. This uniformity is what makes correlation and the UI simple.</p>
+<h3 id="73-correlation-into-incidents">7.3 Correlation into incidents</h3>
+<p>Correlation groups findings by <code>(account, source_ip)</code>. Within a group:</p>
+<ul>
+<li>The lead finding is chosen by severity, then risk score.</li>
+<li>First and last seen span the group.</li>
+<li>The incident inherits the union of rule IDs.</li>
+<li>The incident risk score is the maximum finding risk score.</li>
+<li>A deterministic incident ID is derived from account, source, and the first-seen time bucket.</li>
+</ul>
+<p>This produces analyst-friendly incidents such as "Repeated failed logins for one account — alice / 203.0.113.77" rather than a flat alert list.</p>
+<h3 id="74-risk-scoring-and-severity">7.4 Risk scoring and severity</h3>
+<p>Risk is intentionally simple and transparent:</p>
+<pre><code>risk = min(100, base(severity) + min(2 × observed_count, 30))
+</code></pre>
+<p>Base scores are 15 (low), 35 (medium), and 60 (high). Risk is an ordering aid for analysts, <strong>not</strong> a probability of compromise. The formula is documented in code and easy to challenge or replace.</p>
+<h3 id="75-tuning">7.5 Tuning</h3>
+<p>Thresholds, windows, maintenance hours, sensitive resources, allowlists, and the correlation window are all configuration values. They can be changed through environment variables or a local <code>.env</code> file without editing code. This makes the engine suitable for classroom experiments: change a threshold, replay a scenario, observe the coverage change.</p>
+<h3 id="76-why-rules-first-ai-second">7.6 Why rules first, AI second</h3>
+<p>Rules have properties that matter in security:</p>
+<ul>
+<li>They are inspectable.</li>
+<li>They are reproducible.</li>
+<li>They fail predictably.</li>
+<li>They can be tested.</li>
+<li>They do not invent evidence.</li>
+</ul>
+<p>AI is useful for language, not for truth. CyberShield AI therefore uses AI to <strong>explain</strong> a finding that already exists, never to decide whether a finding exists. This separation is the most important architectural decision in the project.</p>
+<hr />
+<h2 id="8-the-optional-ai-layer">8. The optional AI layer</h2>
+<h3 id="81-design-constraints">8.1 Design constraints</h3>
+<ul>
+<li><strong>Off by default.</strong> The application is fully functional without any key.</li>
+<li><strong>Explicit invocation only.</strong> AI runs when the analyst clicks "Explain with AI", never in the background.</li>
+<li><strong>Bounded input.</strong> A limited evidence packet (default 25 events) is sent, not the entire database.</li>
+<li><strong>Strict output.</strong> The response must match a schema; unknown or hallucinated IDs are filtered.</li>
+<li><strong>Cached.</strong> A successful explanation is stored with the incident.</li>
+<li><strong>Fallback-safe.</strong> Timeout, rate limit, auth failure, malformed output, or missing key all return the deterministic explanation.</li>
+<li><strong>No actions.</strong> The AI cannot change status, delete data, or trigger a response.</li>
+</ul>
+<h3 id="82-what-it-does-and-does-not-do">8.2 What it does and does not do</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Does</th>
+<th>Does not</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reword an incident explanation for readability</td>
+<td>Decide whether an incident exists</td>
+</tr>
+<tr>
+<td>Summarise the evidence already attached</td>
+<td>Invent events or attackers</td>
+</tr>
+<tr>
+<td>Suggest investigation questions</td>
+<td>Execute containment or response</td>
+</tr>
+<tr>
+<td>Work with any OpenAI-compatible API</td>
+<td>Require a specific vendor</td>
+</tr>
+</tbody>
+</table>
+<h3 id="83-provider-presets-and-free-tiers">8.3 Provider presets and free tiers</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Preset</th>
+<th>Default model</th>
+<th>Key required</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Groq</td>
+<td><code>openai/gpt-oss-120b</code></td>
+<td>Yes</td>
+<td>Free tier; roughly 30 RPM, 1,000 requests/day, 200K tokens/day at release</td>
+</tr>
+<tr>
+<td>Cerebras</td>
+<td><code>gpt-oss-120b</code></td>
+<td>Yes</td>
+<td>Free tier; limits vary</td>
+</tr>
+<tr>
+<td>OpenRouter</td>
+<td><code>openrouter/free</code></td>
+<td>Yes</td>
+<td>Free model router; limits vary</td>
+</tr>
+<tr>
+<td>Google Gemini</td>
+<td><code>gemini-2.5-flash-lite</code></td>
+<td>Yes</td>
+<td>Generous free tier; free prompts may be used to improve Google products</td>
+</tr>
+<tr>
+<td>Ollama</td>
+<td><code>llama3.2</code></td>
+<td>No</td>
+<td>Fully local; no network egress</td>
+</tr>
+<tr>
+<td>Custom</td>
+<td>User-defined</td>
+<td>Usually</td>
+<td>Any OpenAI-compatible endpoint</td>
+</tr>
+</tbody>
+</table>
+<p>Free-tier limits change; the table reflects the defaults shipped with v1.0.0.</p>
+<h3 id="84-failure-handling">8.4 Failure handling</h3>
+<p>The AI adapter treats every failure as a normal outcome:</p>
+<ul>
+<li>HTTP 401 → fall back, report "authentication failed".</li>
+<li>HTTP 429 → fall back, report "rate limited".</li>
+<li>Timeout → fall back, report "timed out".</li>
+<li>Invalid JSON or schema → fall back, report "unusable response".</li>
+<li>Missing key → no network call at all.</li>
+</ul>
+<p>This is why the product can claim "AI optional" without an asterisk.</p>
+<h3 id="85-privacy">8.5 Privacy</h3>
+<p>By default, no event data leaves the machine. If a remote provider is enabled, only the bounded evidence packet for one incident is sent, at the user's explicit request. A fully local option (Ollama) is available for users who want AI without any egress.</p>
+<hr />
+<h2 id="9-technology-stack">9. Technology stack</h2>
+<h3 id="91-stack-summary">9.1 Stack summary</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Technology</th>
+<th>Version / notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API</td>
+<td>FastAPI</td>
+<td>≥0.115, &lt;1</td>
+</tr>
+<tr>
+<td>ASGI server</td>
+<td>Uvicorn</td>
+<td>≥0.30, &lt;1</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>Pydantic / pydantic-settings</td>
+<td>≥2.7, &lt;3</td>
+</tr>
+<tr>
+<td>ORM</td>
+<td>SQLAlchemy</td>
+<td>≥2.0, &lt;3</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>SQLite</td>
+<td>Single file, no server</td>
+</tr>
+<tr>
+<td>HTTP client</td>
+<td>httpx</td>
+<td>≥0.27</td>
+</tr>
+<tr>
+<td>Uploads</td>
+<td>python-multipart</td>
+<td>≥0.0.9</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>React + React DOM</td>
+<td>18.3.1</td>
+</tr>
+<tr>
+<td>Routing</td>
+<td>React Router</td>
+<td>6.26.2</td>
+</tr>
+<tr>
+<td>Charts</td>
+<td>Recharts</td>
+<td>^3.11.3</td>
+</tr>
+<tr>
+<td>Build</td>
+<td>Vite</td>
+<td>5.4.2</td>
+</tr>
+<tr>
+<td>Language</td>
+<td>TypeScript</td>
+<td>5.5.4</td>
+</tr>
+<tr>
+<td>Styling</td>
+<td>Hand-written CSS</td>
+<td>~1,768 lines, light analyst-console theme</td>
+</tr>
+<tr>
+<td>Desktop shell</td>
+<td>PyWebView + WebView2</td>
+<td>Native window, browser fallback</td>
+</tr>
+<tr>
+<td>Packaging</td>
+<td>PyInstaller</td>
+<td>One-folder Windows build</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>Python scripts + TestClient</td>
+<td>41 checks</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>GitHub Actions</td>
+<td>Backend tests, frontend build, desktop release</td>
+</tr>
+</tbody>
+</table>
+<h3 id="92-codebase-size">9.2 Codebase size</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Area</th>
+<th style="text-align: right;">Files</th>
+<th style="text-align: right;">Lines</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend Python</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">~4,585</td>
+</tr>
+<tr>
+<td>Frontend TypeScript/TSX</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">~2,755</td>
+</tr>
+<tr>
+<td>Frontend CSS</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">~1,768</td>
+</tr>
+<tr>
+<td>Test scripts</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">~1,046</td>
+</tr>
+</tbody>
+</table>
+<p>The codebase is deliberately small enough for one person to read end-to-end. That is a design goal, not an accident.</p>
+<h3 id="93-why-these-choices">9.3 Why these choices</h3>
+<ul>
+<li><strong>FastAPI</strong> gives typed request/response models, automatic OpenAPI docs, and a small runtime.</li>
+<li><strong>SQLite</strong> removes operational complexity and keeps the app portable; the database is a single file next to the executable.</li>
+<li><strong>SQLAlchemy</strong> keeps persistence explicit and testable.</li>
+<li><strong>React + TypeScript</strong> provides a maintainable, component-based UI with type safety.</li>
+<li><strong>Vite</strong> keeps the frontend build fast and simple.</li>
+<li><strong>Recharts</strong> covers the dashboard needs without a heavy charting framework.</li>
+<li><strong>PyWebView + WebView2</strong> gives a native-feeling desktop window without Electron's size and memory cost.</li>
+<li><strong>PyInstaller</strong> produces a portable Windows build that does not require Python on the target machine.</li>
+</ul>
+<hr />
+<h2 id="10-security-privacy-and-safety">10. Security, privacy, and safety</h2>
+<h3 id="101-defensive-only-scope">10.1 Defensive-only scope</h3>
+<p>CyberShield AI contains no offensive capability. Specifically, it does not include:</p>
+<ul>
+<li>Exploit code or vulnerability weaponisation.</li>
+<li>Credential theft, dumping, or cracking.</li>
+<li>Evasion, obfuscation, or anti-forensics.</li>
+<li>Persistence mechanisms.</li>
+<li>Command-and-control.</li>
+<li>Destructive or disruptive actions.</li>
+<li>Automated response that could affect a real system.</li>
+</ul>
+<p>All attack scenarios are synthetic event sequences. They describe attacker behaviour at the log level; they do not execute anything.</p>
+<h3 id="102-local-first-privacy">10.2 Local-first privacy</h3>
+<ul>
+<li>The API binds to <code>127.0.0.1</code> by default.</li>
+<li>Data is stored in a local SQLite file.</li>
+<li>No telemetry, analytics, or crash reporting is sent anywhere.</li>
+<li>The only outbound traffic is an optional, user-initiated AI request.</li>
+<li>A local Ollama preset provides AI without network egress.</li>
+</ul>
+<h3 id="103-input-hardening">10.3 Input hardening</h3>
+<ul>
+<li>Event type is restricted to a known enum.</li>
+<li>Timestamps are normalized to UTC.</li>
+<li>IP addresses are validated.</li>
+<li>Metadata key count and value length are bounded.</li>
+<li>Upload size and row count are bounded.</li>
+<li>Incident notes are length-limited and stripped.</li>
+<li>Evidence IDs are capped to prevent unbounded payloads.</li>
+<li>The SPA fallback refuses to serve API, docs, or OpenAPI paths.</li>
+</ul>
+<h3 id="104-secrets">10.4 Secrets</h3>
+<ul>
+<li>AI keys are stored as <code>SecretStr</code> and never returned by the status endpoint.</li>
+<li><code>.env</code> is git-ignored and is not bundled into the desktop build.</li>
+<li>The app works with no key at all.</li>
+</ul>
+<h3 id="105-packaging-caveats">10.5 Packaging caveats</h3>
+<ul>
+<li>The Windows executable is unsigned. SmartScreen may warn on first launch. This is a distribution limitation, not a functional one; code signing requires a paid certificate.</li>
+<li>The portable build stores data next to the executable, so the folder should be writable and should not be placed in a read-only location.</li>
+<li>WebView2 is bundled with Windows 11 and current Edge; older Windows 10 systems may need the Evergreen WebView2 Runtime.</li>
+</ul>
+<hr />
+<h2 id="11-who-it-is-useful-for">11. Who it is useful for</h2>
+<h3 id="111-learners-and-students">11.1 Learners and students</h3>
+<p>CyberShield AI shows the whole pipeline, not just a dashboard. A learner can:</p>
+<ul>
+<li>Read a rule and understand exactly what it detects.</li>
+<li>Change a threshold and see coverage change.</li>
+<li>Inspect evidence events behind a finding.</li>
+<li>Learn why correlation reduces alert volume.</li>
+<li>Compare deterministic and AI-generated explanations.</li>
+<li>Study a full-stack project with a real security domain.</li>
+</ul>
+<h3 id="112-educators-and-trainers">11.2 Educators and trainers</h3>
+<p>The Scenario Lab is a ready-made teaching aid:</p>
+<ul>
+<li>Run a full-coverage attack and discuss the kill chain.</li>
+<li>Run a partial-coverage attack and discuss visibility gaps.</li>
+<li>Run the 0% scenario and discuss threshold design, allowlists, and time windows.</li>
+<li>Ask students to propose a rule that would catch the missed stage, then test it.</li>
+<li>Use the scorecard as a grading or discussion artefact.</li>
+</ul>
+<h3 id="113-small-teams-and-it-generalists">11.3 Small teams and IT generalists</h3>
+<p>For a small organisation without a SIEM, CyberShield AI is not a production monitoring replacement. It is useful for:</p>
+<ul>
+<li>Learning what normalized security events look like.</li>
+<li>Practising triage and note-taking.</li>
+<li>Demonstrating security concepts to non-specialists.</li>
+<li>Running tabletop exercises with realistic data.</li>
+<li>Prototyping detection ideas before investing in a larger platform.</li>
+</ul>
+<h3 id="114-blue-teams-and-detection-engineers">11.4 Blue teams and detection engineers</h3>
+<ul>
+<li>Test rule logic in isolation with deterministic replays.</li>
+<li>Communicate coverage gaps to management with concrete numbers.</li>
+<li>Use the scenario format as a lightweight detection test harness.</li>
+<li>Demonstrate the difference between "we have rules" and "we have coverage".</li>
+</ul>
+<h3 id="115-developers-and-portfolio-reviewers">11.5 Developers and portfolio reviewers</h3>
+<p>The project demonstrates:</p>
+<ul>
+<li>Backend API design with typed schemas.</li>
+<li>Relational data modelling and idempotent processing.</li>
+<li>Deterministic algorithm design.</li>
+<li>Frontend engineering with React and TypeScript.</li>
+<li>Desktop packaging and release automation.</li>
+<li>Testing, CI, documentation, and security-minded defaults.</li>
+</ul>
+<h3 id="116-privacy-sensitive-users">11.6 Privacy-sensitive users</h3>
+<p>Anyone who wants to explore security operations without sending telemetry to a vendor can run the entire stack locally, with AI disabled or pointed at a local model.</p>
+<hr />
+<h2 id="12-validation-and-quality">12. Validation and quality</h2>
+<h3 id="121-test-suite">12.1 Test suite</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Suite</th>
+<th style="text-align: right;">Checks</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_ai.py</code></td>
+<td style="text-align: right;">15</td>
+<td>Provider presets, disabled defaults, parsing, validation, failure handling, route persistence</td>
+</tr>
+<tr>
+<td><code>test_phase2.py</code></td>
+<td style="text-align: right;">11</td>
+<td>Normalization, rule event types, finding construction, risk scoring, severity ordering, AI fallback, API routes</td>
+</tr>
+<tr>
+<td><code>test_unit.py</code></td>
+<td style="text-align: right;">11</td>
+<td>Health, demo load and idempotency, events, metrics, incidents, upload, findings/rules/AI status, export, JSON ingest</td>
+</tr>
+<tr>
+<td><code>test_scenarios.py</code></td>
+<td style="text-align: right;">4</td>
+<td>Catalogue, all four replays, determinism, commit/reset</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>41</strong></td>
+<td><strong>All passing</strong></td>
+</tr>
+</tbody>
+</table>
+<h3 id="122-scenario-expectations-as-tests">12.2 Scenario expectations as tests</h3>
+<p>The Scenario Lab is not only a UI feature. The test suite asserts that:</p>
+<ul>
+<li>All four scenarios replay successfully.</li>
+<li>The same scenario produces the same detections and coverage on repeated runs.</li>
+<li>Commit adds events and reset removes them cleanly.</li>
+<li>Detection results remain consistent with the declared expected outcome.</li>
+</ul>
+<p>This turns the lab into a regression harness for detection quality.</p>
+<h3 id="123-cicd">12.3 CI/CD</h3>
+<p>GitHub Actions runs on every push and pull request:</p>
+<ul>
+<li>Backend tests, sequentially, because the integration suite recreates the database.</li>
+<li>Frontend type check and production build.</li>
+<li>A separate desktop workflow builds the Windows package and, for a <code>v*</code> tag, publishes a GitHub Release with the zip attached.</li>
+</ul>
+<p>The release process is therefore reproducible and requires no manual upload.</p>
+<h3 id="124-reproducibility">12.4 Reproducibility</h3>
+<ul>
+<li>Deterministic rule evaluation.</li>
+<li>Stable finding and incident identifiers.</li>
+<li>Idempotent ingestion and detection.</li>
+<li>Scenario replays computed from fixed event definitions.</li>
+<li>A demo dataset that produces a known result: 64 events → 6 findings → 6 incidents.</li>
+</ul>
+<p>Anyone can clone the repository, run the tests, and obtain the same results.</p>
+<hr />
+<h2 id="13-limitations-and-honest-boundaries">13. Limitations and honest boundaries</h2>
+<table>
+<thead>
+<tr>
+<th>Limitation</th>
+<th>Impact</th>
+<th>Mitigation / future work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Not an enterprise SIEM</td>
+<td>Cannot ingest millions of events or replace a production platform</td>
+<td>Positioned as a learning and demonstration console</td>
+</tr>
+<tr>
+<td>SQLite, single node</td>
+<td>No horizontal scale, HA, or concurrent multi-user writes</td>
+<td>PostgreSQL option and server deployment on the roadmap</td>
+</tr>
+<tr>
+<td>No live connectors</td>
+<td>Requires JSON/CSV input or the demo dataset</td>
+<td>Syslog, file-tail, and webhook connectors planned</td>
+</tr>
+<tr>
+<td>Five rules</td>
+<td>Limited real-world detection breadth</td>
+<td>Sigma import and a larger rule library planned</td>
+</tr>
+<tr>
+<td>Synthetic scenarios</td>
+<td>Not captured from a real network</td>
+<td>Clearly labelled; designed for teaching and testing</td>
+</tr>
+<tr>
+<td>No RBAC or authentication</td>
+<td>Single-user local tool</td>
+<td>Local-only binding; auth planned for server mode</td>
+</tr>
+<tr>
+<td>No response actions</td>
+<td>Cannot contain or remediate</td>
+<td>Intentional: defensive analysis only</td>
+</tr>
+<tr>
+<td>Unsigned Windows build</td>
+<td>SmartScreen warning</td>
+<td>Code signing requires a paid certificate</td>
+</tr>
+<tr>
+<td>Windows-only packaged app</td>
+<td>macOS/Linux users must run from source</td>
+<td>Cross-platform packaging on the roadmap</td>
+</tr>
+<tr>
+<td>English-only UI</td>
+<td>Limited accessibility for non-English users</td>
+<td>Localisation planned</td>
+</tr>
+<tr>
+<td>Free AI tiers change</td>
+<td>Rate limits and models may shift</td>
+<td>Provider-agnostic design; deterministic fallback always works</td>
+</tr>
+</tbody>
+</table>
+<p>These limitations do not undermine the project's purpose. They define it. A tool that claims to do everything usually does nothing well.</p>
+<hr />
+<h2 id="14-roadmap">14. Roadmap</h2>
+<h3 id="near-term">Near term</h3>
+<ul>
+<li>Add more detection rules and more scenarios, including a scenario that demonstrates a false positive.</li>
+<li>Add a rule editor or detection-as-code workflow with validation.</li>
+<li>Improve the coverage scorecard with per-rule contribution and trend history.</li>
+<li>Add one-click export of a scenario report.</li>
+</ul>
+<h3 id="medium-term">Medium term</h3>
+<ul>
+<li>Import Sigma rules and map them to the internal event model.</li>
+<li>Add log connectors: syslog listener, directory watcher, and webhook ingestion.</li>
+<li>Add authentication and role-based access for a shared server deployment.</li>
+<li>Support PostgreSQL as an alternative database.</li>
+<li>Add a signed Windows installer and automatic update check.</li>
+</ul>
+<h3 id="long-term">Long term</h3>
+<ul>
+<li>Multi-tenant or team mode with case assignment.</li>
+<li>Threat-intelligence enrichment (STIX/TAXII, MITRE ATT&amp;CK mapping).</li>
+<li>Detection regression benchmarking across rule versions.</li>
+<li>Cross-platform desktop builds.</li>
+<li>Optional local-model integration tuned for security explanations.</li>
+</ul>
+<hr />
+<h2 id="15-getting-started">15. Getting started</h2>
+<h3 id="151-download-the-windows-app">15.1 Download the Windows app</h3>
+<ol>
+<li>Open <a href="https://github.com/bharath609/CyberShield.ai/releases/latest">https://github.com/bharath609/CyberShield.ai/releases/latest</a>.</li>
+<li>Download <code>CyberShieldAI-windows-x64.zip</code> from the <strong>Assets</strong> section.</li>
+<li>Extract the zip and run <code>CyberShieldAI.exe</code>.</li>
+<li>Keep <code>CyberShieldAI.exe</code> next to the <code>_internal</code> folder.</li>
+<li>If SmartScreen appears, choose <strong>More info → Run anyway</strong>.</li>
+</ol>
+<p>The app stores its database and logs in a <code>data</code> folder next to the executable.</p>
+<h3 id="152-run-from-source">15.2 Run from source</h3>
+<p>Requirements: Python 3.11+ and Node.js 20+.</p>
+<pre><code class="language-bash">git clone https://github.com/bharath609/CyberShield.ai.git
+cd CyberShield.ai
+./start.ps1
+</code></pre>
+<p>Or manually:</p>
+<pre><code class="language-bash"># Backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r backend/requirements.txt
+uvicorn app.main:app --app-dir backend --reload
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+</code></pre>
+<h3 id="153-first-run-checklist">15.3 First run checklist</h3>
+<ol>
+<li>Open the dashboard.</li>
+<li>Click <strong>Load demo data</strong>.</li>
+<li>Confirm 64 events, 6 findings, and 6 incidents.</li>
+<li>Open an incident and review its evidence.</li>
+<li>Open <strong>Scenario Lab</strong> and replay all four scenarios.</li>
+<li>Compare the 100% and 0% results.</li>
+<li>Optionally configure an AI provider and request an explanation.</li>
+</ol>
+<h3 id="154-run-the-tests">15.4 Run the tests</h3>
+<pre><code class="language-bash">python test_ai.py
+python test_phase2.py
+python test_unit.py
+python test_scenarios.py
+</code></pre>
+<p>Run them sequentially: the integration suite recreates the database.</p>
+<hr />
+<h2 id="16-how-to-explain-the-project">16. How to explain the project</h2>
+<h3 id="161-elevator-pitch-15-seconds">16.1 Elevator pitch (15 seconds)</h3>
+<blockquote>
+<p>"It's a free, local security-operations console that detects attacks with transparent rules — and then proves how good those rules are by replaying attacks through the real engine, including one it completely misses."</p>
+</blockquote>
+<h3 id="162-thirty-second-version">16.2 Thirty-second version</h3>
+<blockquote>
+<p>"Most security dashboards either cost a fortune or are fake. CyberShield AI runs on one laptop with no cloud and no paid services. It ingests events, detects suspicious behaviour with five deterministic rules, and groups findings into incidents you can triage. The special part is the Scenario Lab: it replays four attacks through the actual detection engine and shows coverage, blind spots, and time-to-detect. One scenario scores zero percent on purpose, because honest measurement is more useful than a perfect demo."</p>
+</blockquote>
+<h3 id="163-two-minute-version">16.3 Two-minute version</h3>
+<ol>
+<li><strong>Problem.</strong> Security operations is expensive and opaque; student projects are usually mock-ups.</li>
+<li><strong>Solution.</strong> A complete local pipeline: ingest, detect, correlate, triage, export.</li>
+<li><strong>Differentiator.</strong> Scenario Lab replays real attacks through the real engine and measures coverage, including a deliberate blind spot.</li>
+<li><strong>Trust.</strong> Deterministic rules are the source of truth; AI is optional, validated, and never decides detection.</li>
+<li><strong>Access.</strong> Free, MIT-licensed, portable Windows app, source available.</li>
+<li><strong>Proof.</strong> 41 tests, green CI, reproducible demo results.</li>
+</ol>
+<h3 id="164-questions-people-will-ask">16.4 Questions people will ask</h3>
+<p><strong>Is this a SIEM?</strong>
+No. It is a compact SOC console and teaching lab. It shares concepts with a SIEM but does not aim for enterprise scale.</p>
+<p><strong>Does the AI detect attacks?</strong>
+No. Rules detect. AI only rewords an explanation on request, with validation and fallback.</p>
+<p><strong>Can I use it at work?</strong>
+You can use it to learn, teach, prototype rules, and run tabletop exercises. Do not treat it as a production monitoring or response system.</p>
+<p><strong>Why only five rules?</strong>
+To keep the engine understandable and the trade-offs visible. The architecture supports more rules; the Scenario Lab is designed to show what happens when coverage is incomplete.</p>
+<p><strong>Why does one scenario score zero?</strong>
+To demonstrate that thresholds, allowlists, and time windows create blind spots. A tool that only shows success is not measuring anything.</p>
+<p><strong>Is my data sent anywhere?</strong>
+No, by default. The app is local-only. If you enable a remote AI provider, only a bounded evidence packet for one incident is sent, on explicit request.</p>
+<hr />
+<h2 id="17-conclusion">17. Conclusion</h2>
+<p>CyberShield AI is complete as a v1.0.0 product: a working detection pipeline, a polished analyst console, a portable desktop build, a documented API, a tested codebase, and a published release.</p>
+<p>Its value is not that it out-scales enterprise platforms. Its value is that it makes the core of security operations <strong>visible</strong>: the rules, the evidence, the correlation, the trade-offs, and the gaps. The Scenario Lab turns detection quality into something you can watch, measure, and explain.</p>
+<p>For a learner, it is a map of the field. For an educator, it is a lab bench. For a small team, it is a safe place to practise. For a reviewer, it is proof of engineering discipline. And for the public, it is a rare thing in security software: a tool that is honest about what it cannot do.</p>
+<hr />
+<h2 id="appendix-a-api-reference">Appendix A — API reference</h2>
+<p>Base path: <code>/api/v1</code></p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST</td>
+<td><code>/demo/load</code></td>
+<td>Load the bundled demo dataset idempotently</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/scenarios</code></td>
+<td>List the Scenario Lab catalogue</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/scenarios/{id}/run</code></td>
+<td>Replay a scenario in memory (no writes)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/scenarios/{id}/commit</code></td>
+<td>Persist scenario events and correlate</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/scenarios/{id}/commit</code></td>
+<td>Remove scenario events and re-run detection</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/events</code></td>
+<td>List and filter events</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/events</code></td>
+<td>Ingest one event or a batch</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/events/upload</code></td>
+<td>Upload CSV or JSON events</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/metrics/summary</code></td>
+<td>Dashboard metrics for a time range</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/incidents</code></td>
+<td>List incidents with filters</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/incidents/{id}</code></td>
+<td>Incident detail with findings, evidence, notes</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/incidents/{id}</code></td>
+<td>Update status and/or add a note</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/incidents/{id}/export</code></td>
+<td>Export a sanitized incident report</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/incidents/{id}/explain</code></td>
+<td>Run the optional AI explanation</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/findings</code></td>
+<td>List findings</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/rules</code></td>
+<td>List detection rules and metadata</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/ai/status</code></td>
+<td>Report AI configuration without exposing secrets</td>
+</tr>
+</tbody>
+</table>
+<p>System routes: <code>GET /health</code>, <code>GET /healthz</code>, <code>GET /</code>, <code>GET /docs</code>, <code>GET /openapi.json</code>. The packaged build also serves the React SPA and its assets.</p>
+<hr />
+<h2 id="appendix-b-scenario-stage-detail">Appendix B — Scenario stage detail</h2>
+<h3 id="account-takeover-100">Account takeover (100%)</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Stage</th>
+<th>Tactic</th>
+<th>Technique</th>
+<th>Detected</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Password spraying</td>
+<td>Credential Access</td>
+<td>T1110.003</td>
+<td>Yes</td>
+<td>AUTH-002</td>
+</tr>
+<tr>
+<td>Brute force</td>
+<td>Credential Access</td>
+<td>T1110.001</td>
+<td>Yes</td>
+<td>AUTH-001, AUTH-003</td>
+</tr>
+<tr>
+<td>Valid account session</td>
+<td>Initial Access</td>
+<td>T1078</td>
+<td>Yes</td>
+<td>AUTH-003</td>
+</tr>
+<tr>
+<td>Privilege escalation</td>
+<td>Privilege Escalation</td>
+<td>T1098</td>
+<td>Yes</td>
+<td>ACCESS-001</td>
+</tr>
+<tr>
+<td>Sensitive collection</td>
+<td>Collection</td>
+<td>T1005</td>
+<td>Yes</td>
+<td>ACCESS-002</td>
+</tr>
+</tbody>
+</table>
+<h3 id="insider-data-grab-33">Insider data grab (33%)</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Stage</th>
+<th>Tactic</th>
+<th>Technique</th>
+<th>Detected</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Valid account access</td>
+<td>Initial Access</td>
+<td>T1078</td>
+<td>No</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Sensitive collection</td>
+<td>Collection</td>
+<td>T1005</td>
+<td>Yes</td>
+<td>ACCESS-002</td>
+</tr>
+<tr>
+<td>Non-sensitive staging</td>
+<td>Staging</td>
+<td>T1074</td>
+<td>No</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="privilege-escalation-window-50">Privilege escalation window (50%)</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Stage</th>
+<th>Tactic</th>
+<th>Technique</th>
+<th>Detected</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Valid account session</td>
+<td>Initial Access</td>
+<td>T1078</td>
+<td>No</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Out-of-hours escalation</td>
+<td>Privilege Escalation</td>
+<td>T1098</td>
+<td>Yes</td>
+<td>ACCESS-001</td>
+</tr>
+<tr>
+<td>Maintenance-window grant</td>
+<td>Privilege Escalation</td>
+<td>T1098</td>
+<td>No</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Sensitive collection</td>
+<td>Collection</td>
+<td>T1005</td>
+<td>Yes</td>
+<td>ACCESS-002</td>
+</tr>
+</tbody>
+</table>
+<h3 id="low-and-slow-reconnaissance-0">Low-and-slow reconnaissance (0%)</h3>
+<table class="keep">
+<thead>
+<tr>
+<th>Stage</th>
+<th>Tactic</th>
+<th>Technique</th>
+<th>Detected</th>
+<th>Rules</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Distributed reconnaissance</td>
+<td>Credential Access</td>
+<td>T1110.003</td>
+<td>No</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Maintenance-window grant</td>
+<td>Privilege Escalation</td>
+<td>T1098</td>
+<td>No</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Allowlisted data access</td>
+<td>Collection</td>
+<td>T1005</td>
+<td>No</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-c-configuration-reference">Appendix C — Configuration reference</h2>
+<p>Environment variables are case-insensitive and may also be set in a local <code>.env</code> file.</p>
+<h3 id="application-and-storage">Application and storage</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>APP_NAME</code></td>
+<td>CyberShield AI</td>
+<td>Display name</td>
+</tr>
+<tr>
+<td><code>APP_VERSION</code></td>
+<td>1.0.0</td>
+<td>Version string</td>
+</tr>
+<tr>
+<td><code>ENVIRONMENT</code></td>
+<td>local</td>
+<td>Environment label</td>
+</tr>
+<tr>
+<td><code>API_PREFIX</code></td>
+<td>/api/v1</td>
+<td>API base path</td>
+</tr>
+<tr>
+<td><code>LOG_LEVEL</code></td>
+<td>INFO</td>
+<td>Log verbosity</td>
+</tr>
+<tr>
+<td><code>DOCS_ENABLED</code></td>
+<td>true</td>
+<td>Enable <code>/docs</code> and <code>/redoc</code></td>
+</tr>
+<tr>
+<td><code>DATABASE_URL</code></td>
+<td>local SQLite file</td>
+<td>Database connection</td>
+</tr>
+<tr>
+<td><code>UPLOAD_MAX_BYTES</code></td>
+<td>2,000,000</td>
+<td>Upload size limit</td>
+</tr>
+<tr>
+<td><code>UPLOAD_MAX_ROWS</code></td>
+<td>10,000</td>
+<td>Upload row limit</td>
+</tr>
+<tr>
+<td><code>MAX_METADATA_KEYS</code></td>
+<td>20</td>
+<td>Metadata key limit</td>
+</tr>
+<tr>
+<td><code>MAX_METADATA_VALUE_LENGTH</code></td>
+<td>512</td>
+<td>Metadata value limit</td>
+</tr>
+<tr>
+<td><code>DEMO_DATA_PATH</code></td>
+<td>bundled CSV</td>
+<td>Demo dataset location</td>
+</tr>
+<tr>
+<td><code>FRONTEND_DIST</code></td>
+<td>bundled UI</td>
+<td>Compiled React location</td>
+</tr>
+</tbody>
+</table>
+<h3 id="detection-and-correlation">Detection and correlation</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AUTH_001_THRESHOLD</code></td>
+<td>10</td>
+<td>Failures per account/source</td>
+</tr>
+<tr>
+<td><code>AUTH_001_WINDOW_MINUTES</code></td>
+<td>5</td>
+<td>AUTH-001 window</td>
+</tr>
+<tr>
+<td><code>AUTH_002_ACCOUNT_THRESHOLD</code></td>
+<td>5</td>
+<td>Distinct accounts per source</td>
+</tr>
+<tr>
+<td><code>AUTH_002_WINDOW_MINUTES</code></td>
+<td>5</td>
+<td>AUTH-002 window</td>
+</tr>
+<tr>
+<td><code>AUTH_003_FAILURE_THRESHOLD</code></td>
+<td>5</td>
+<td>Failures before a success</td>
+</tr>
+<tr>
+<td><code>AUTH_003_WINDOW_MINUTES</code></td>
+<td>5</td>
+<td>AUTH-003 burst window</td>
+</tr>
+<tr>
+<td><code>AUTH_003_LOOKAHEAD_MINUTES</code></td>
+<td>10</td>
+<td>Success lookahead</td>
+</tr>
+<tr>
+<td><code>MAINTENANCE_START_HOUR</code></td>
+<td>2</td>
+<td>UTC maintenance start</td>
+</tr>
+<tr>
+<td><code>MAINTENANCE_END_HOUR</code></td>
+<td>4</td>
+<td>UTC maintenance end</td>
+</tr>
+<tr>
+<td><code>SENSITIVE_RESOURCES</code></td>
+<td>finance-share,hr-records,prod-secrets</td>
+<td>Sensitive resources</td>
+</tr>
+<tr>
+<td><code>RESOURCE_ALLOWLIST_JSON</code></td>
+<td>demo allowlist</td>
+<td>Resource-to-account allowlist</td>
+</tr>
+<tr>
+<td><code>CORRELATION_WINDOW_MINUTES</code></td>
+<td>60</td>
+<td>Incident correlation bucket</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ai-all-optional">AI (all optional)</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AI_ENABLED</code></td>
+<td>false</td>
+<td>Enable the AI layer</td>
+</tr>
+<tr>
+<td><code>AI_PROVIDER</code></td>
+<td>groq</td>
+<td>Preset name</td>
+</tr>
+<tr>
+<td><code>AI_BASE_URL</code></td>
+<td>preset</td>
+<td>Override endpoint</td>
+</tr>
+<tr>
+<td><code>AI_MODEL</code></td>
+<td>preset</td>
+<td>Override model</td>
+</tr>
+<tr>
+<td><code>AI_API_KEY</code></td>
+<td>empty</td>
+<td>Provider key (stored as a secret)</td>
+</tr>
+<tr>
+<td><code>AI_TIMEOUT_SECONDS</code></td>
+<td>30</td>
+<td>Request timeout</td>
+</tr>
+<tr>
+<td><code>AI_MAX_EVIDENCE_EVENTS</code></td>
+<td>25</td>
+<td>Evidence packet size</td>
+</tr>
+<tr>
+<td><code>AI_TEMPERATURE</code></td>
+<td>0.2</td>
+<td>Sampling temperature</td>
+</tr>
+<tr>
+<td><code>AI_MAX_OUTPUT_TOKENS</code></td>
+<td>700</td>
+<td>Output limit</td>
+</tr>
+<tr>
+<td><code>AI_JSON_MODE</code></td>
+<td>true</td>
+<td>Request JSON output</td>
+</tr>
+<tr>
+<td><code>AI_REASONING_EFFORT</code></td>
+<td>low</td>
+<td>Reasoning effort where supported</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="appendix-d-repository-map">Appendix D — Repository map</h2>
+<pre><code class="language-text">backend/
+  app/
+    main.py                 FastAPI app, SPA hosting, health routes
+    api/routes.py           REST endpoints
+    core/config.py          Typed settings, thresholds, AI presets
+    core/time.py            UTC helpers and time bucketing
+    db/session.py           Engine, session, schema bootstrap
+    models/                 ORM tables
+    rules/base.py           Rule primitives, titles, risk scoring
+    schemas/                Pydantic request/response models
+    services/normalization.py  Event validation and normalization
+    services/detection.py   Rule evaluation, persistence, correlation
+    services/scenarios.py   Scenario definitions and replay engine
+    services/ai.py          Optional OpenAI-compatible explanation layer
+frontend/
+  src/
+    pages/Dashboard.tsx     Metrics and charts
+    pages/Events.tsx        Event explorer and upload
+    pages/Incidents.tsx     Incident list and filters
+    pages/IncidentDetail.tsx  Evidence, notes, export, AI
+    pages/Rules.tsx         Rule catalogue
+    pages/ScenarioLab.tsx   Replay theatre and coverage scorecard
+    api/                    Typed client and models
+    components/             Layout, shared UI
+    index.css               Analyst-console theme
+test_ai.py                  15 AI-layer checks
+test_phase2.py              11 unit/integration checks
+test_unit.py                11 API checks
+test_scenarios.py           4 Scenario Lab checks
+desktop.py                  Desktop launcher and window
+CyberShieldAI.spec          PyInstaller configuration
+build_app.ps1               Windows build script
+start.ps1                   Source-mode launcher
+docs/                        Screenshots and reports
+</code></pre>
+<hr />
+<h2 id="appendix-e-glossary">Appendix E — Glossary</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SIEM</td>
+<td>Security Information and Event Management; central log search and correlation</td>
+</tr>
+<tr>
+<td>SOC</td>
+<td>Security Operations Centre; the team and function that monitors and responds</td>
+</tr>
+<tr>
+<td>Detection rule</td>
+<td>Logic that turns events into a finding</td>
+</tr>
+<tr>
+<td>Finding</td>
+<td>A rule hit with evidence and context</td>
+</tr>
+<tr>
+<td>Incident</td>
+<td>Correlated findings grouped for triage</td>
+</tr>
+<tr>
+<td>Alert fatigue</td>
+<td>Desensitisation caused by too many low-value alerts</td>
+</tr>
+<tr>
+<td>False positive</td>
+<td>A detection triggered by benign activity</td>
+</tr>
+<tr>
+<td>False negative</td>
+<td>Malicious activity that is not detected</td>
+</tr>
+<tr>
+<td>Coverage</td>
+<td>Share of an attack's stages with at least one detection</td>
+</tr>
+<tr>
+<td>Blind spot</td>
+<td>A stage or behaviour the rules cannot see</td>
+</tr>
+<tr>
+<td>MTTD</td>
+<td>Mean time to detect</td>
+</tr>
+<tr>
+<td>Kill chain</td>
+<td>The stages of an intrusion, from access to impact</td>
+</tr>
+<tr>
+<td>MITRE ATT&amp;CK</td>
+<td>A public knowledge base of adversary tactics and techniques</td>
+</tr>
+<tr>
+<td>Deterministic</td>
+<td>Same input and configuration always produce the same output</td>
+</tr>
+<tr>
+<td>Idempotent</td>
+<td>Repeating an operation does not duplicate its effect</td>
+</tr>
+<tr>
+<td>WebView2</td>
+<td>Microsoft's embedded browser runtime used by the desktop app</td>
+</tr>
+<tr>
+<td>Sigma</td>
+<td>A vendor-neutral format for writing detection rules</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="references">References</h2>
+<ul>
+<li>Repository: <a href="https://github.com/bharath609/CyberShield.ai">https://github.com/bharath609/CyberShield.ai</a></li>
+<li>Latest release: <a href="https://github.com/bharath609/CyberShield.ai/releases/latest">https://github.com/bharath609/CyberShield.ai/releases/latest</a></li>
+<li>MITRE ATT&amp;CK: <a href="https://attack.mitre.org/">https://attack.mitre.org/</a></li>
+<li>FastAPI: <a href="https://fastapi.tiangolo.com/">https://fastapi.tiangolo.com/</a></li>
+<li>React: <a href="https://react.dev/">https://react.dev/</a></li>
+<li>Vite: <a href="https://vitejs.dev/">https://vitejs.dev/</a></li>
+<li>SQLAlchemy: <a href="https://www.sqlalchemy.org/">https://www.sqlalchemy.org/</a></li>
+<li>PyWebView: <a href="https://pywebview.flowrl.com/">https://pywebview.flowrl.com/</a></li>
+<li>PyInstaller: <a href="https://pyinstaller.org/">https://pyinstaller.org/</a></li>
+<li>Groq: <a href="https://groq.com/">https://groq.com/</a></li>
+<li>Ollama: <a href="https://ollama.com/">https://ollama.com/</a></li>
+<li>Sigma: <a href="https://sigmahq.io/">https://sigmahq.io/</a></li>
+</ul>
+<hr />
+<p><em>This report describes CyberShield AI v1.0.0. Figures such as test counts, coverage, and demo results were taken from the released codebase and verified by running the test suite and scenario replays. Free-tier AI limits are provided by the respective providers and may change.</em></p>
+</body>
+</html>
