@@ -48,4 +48,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME dist/CyberShieldAI-windows-x64.zip --title "CyberShield AI $env:GITHUB_REF_NAME" --notes-file "docs/releases/$env:GITHUB_REF_NAME.md"
+          $assets = @("dist/CyberShieldAI-windows-x64.zip")
+          if (Test-Path "docs/report/CyberShield-AI-Report.pdf") {
+            $assets += "docs/report/CyberShield-AI-Report.pdf"
+          }
+          gh release create $env:GITHUB_REF_NAME @assets --title "CyberShield AI $env:GITHUB_REF_NAME" --notes-file "docs/releases/$env:GITHUB_REF_NAME.md"
