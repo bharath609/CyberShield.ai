@@ -1,6 +1,7 @@
 # CyberShield AI
 
 [![CI](https://github.com/bharath609/CyberShield.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/bharath609/CyberShield.ai/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/bharath609/CyberShield.ai)](https://github.com/bharath609/CyberShield.ai/releases/latest)
 
 A local, defensive security-operations console: ingest normalized events,
 evaluate deterministic detection rules, correlate findings into incidents, and
@@ -21,7 +22,7 @@ triage them in a React analyst UI.
 ## Download
 
 The prebuilt Windows application is published on the
-[Releases page](https://github.com/bharath609/CyberShield.ai/releases).
+[Releases page](https://github.com/bharath609/CyberShield.ai/releases/latest).
 Download the **`CyberShieldAI-windows-x64.zip`** file from the release's
 **Assets** section — not the auto-generated "Source code" archives, which contain
 only the source tree. Extract the zip and run `CyberShieldAI.exe`; keep it next
