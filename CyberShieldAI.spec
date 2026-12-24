@@ -16,6 +16,7 @@ ROOT = Path(SPECPATH)
 datas = [
     (str(ROOT / "frontend" / "dist"), "frontend/dist"),
     (str(ROOT / "data" / "synthetic_events.csv"), "data"),
+    (str(ROOT / "data" / "sample_ai_era_events.csv"), "data"),
     (str(ROOT / "assets" / "cybershield.ico"), "assets"),
     (str(ROOT / "assets" / "cybershield.png"), "assets"),
 ]

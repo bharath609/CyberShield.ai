@@ -1,0 +1,46 @@
+services:
+  cybershield:
+    build: .
+    image: cybershield-ai:latest
+    container_name: cybershield-ai
+    ports:
+      # Bound to localhost by default. Put a TLS reverse proxy (Caddy, Nginx,
+      # Traefik, or your cloud load balancer) in front for public access.
+      - "127.0.0.1:8000:8000"
+    environment:
+      ENVIRONMENT: "production"
+      # Hosted mode always requires sign-in. Generate a secret with:
+      #   python -c "import secrets; print(secrets.token_urlsafe(48))"
+      AUTH_ENABLED: "true"
+      AUTH_SECRET: "${AUTH_SECRET:?Set AUTH_SECRET to a long random string before starting}"
+      ALLOW_PUBLIC_SIGNUP: "${ALLOW_PUBLIC_SIGNUP:-true}"
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://localhost:8000}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:8000}"
+      # Safe defaults: response containment actions are only simulated.
+      PLAYBOOKS_ENABLED: "true"
+      RESPONSE_DRY_RUN: "true"
+      RESPONSE_WEBHOOK_URL: "${RESPONSE_WEBHOOK_URL:-}"
+      NOTIFICATIONS_ENABLED: "true"
+      NOTIFICATION_MIN_SEVERITY: "${NOTIFICATION_MIN_SEVERITY:-high}"
+      CONNECTOR_SYNC_ENABLED: "${CONNECTOR_SYNC_ENABLED:-true}"
+      CONNECTOR_SYNC_INTERVAL_SECONDS: "${CONNECTOR_SYNC_INTERVAL_SECONDS:-300}"
+      DATABASE_URL: "sqlite:////app/data/cybershield.db"
+      AI_ENABLED: "${AI_ENABLED:-false}"
+      AI_PROVIDER: "${AI_PROVIDER:-groq}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+    volumes:
+      - cybershield_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  cybershield_data:

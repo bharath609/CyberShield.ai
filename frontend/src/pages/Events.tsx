@@ -17,8 +17,12 @@ const EMPTY_FILTERS: Filters = { username: '', event_type: '', source_ip: '' }
 const EVENT_TYPES = [
   'login_failed',
   'login_success',
+  'mfa_denied',
+  'mfa_approved',
   'file_access',
   'privilege_change',
+  'ai_prompt',
+  'ai_tool_call',
   'process_start',
   'other',
 ]

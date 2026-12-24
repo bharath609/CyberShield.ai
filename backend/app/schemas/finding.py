@@ -26,10 +26,22 @@ class FindingOut(BaseModel):
     evidence_event_ids: list[str] = Field(default_factory=list)
     risk_score: float
     created_at: datetime
+    mitre_framework: str = "attack"
+    mitre_tactics: list[str] = Field(default_factory=list)
+    mitre_techniques: list[dict[str, str]] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _to_utc(self) -> "FindingOut":
         self.window_start = to_aware_utc(self.window_start)
         self.window_end = to_aware_utc(self.window_end)
         self.created_at = to_aware_utc(self.created_at)
+        from app.rules.base import mitre_for_rule
+
+        mapping = mitre_for_rule(self.rule_id)
+        self.mitre_framework = str(mapping["framework"])
+        self.mitre_tactics = [str(item) for item in mapping["tactics"]]  # type: ignore[union-attr]
+        self.mitre_techniques = [
+            {"id": str(item.get("id", "")), "name": str(item.get("name", ""))}
+            for item in mapping["techniques"]  # type: ignore[union-attr]
+        ]
         return self

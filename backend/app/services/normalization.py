@@ -22,8 +22,12 @@ from app.schemas.common import RowError
 EVENT_TYPES: tuple[str, ...] = (
     "login_failed",
     "login_success",
+    "mfa_denied",
+    "mfa_approved",
     "file_access",
     "privilege_change",
+    "ai_prompt",
+    "ai_tool_call",
     "process_start",
     "other",
 )
@@ -35,10 +39,54 @@ EVENT_TYPE_ALIASES: dict[str, str] = {
     "successful_login": "login_success",
     "login_successful": "login_success",
     "auth_success": "login_success",
+    "mfa_failed": "mfa_denied",
+    "mfa_rejected": "mfa_denied",
+    "mfa_push_denied": "mfa_denied",
+    "mfa_challenge_denied": "mfa_denied",
+    "mfa_push": "mfa_denied",
+    "mfa_success": "mfa_approved",
+    "mfa_push_approved": "mfa_approved",
     "file_read": "file_access",
     "priv_change": "privilege_change",
     "privilege_escalation": "privilege_change",
     "process_created": "process_start",
+    "llm_prompt": "ai_prompt",
+    "prompt": "ai_prompt",
+    "agent_prompt": "ai_prompt",
+    "prompt_injection": "ai_prompt",
+    "tool_call": "ai_tool_call",
+    "llm_tool_call": "ai_tool_call",
+    "agent_tool_call": "ai_tool_call",
+}
+
+# Field aliases let common SIEM / cloud-audit exports (CSV or JSON) be uploaded
+# without renaming every column first.  Canonical field names always win.
+FIELD_ALIASES: dict[str, tuple[str, ...]] = {
+    "event_id": ("event_id", "id", "EventID", "eventID", "record_id"),
+    "timestamp": ("timestamp", "time", "ts", "@timestamp", "eventTime", "event_time", "Timestamp"),
+    "event_type": ("event_type", "event", "action", "activity", "type"),
+    "username": (
+        "username",
+        "user",
+        "account",
+        "actor",
+        "userPrincipalName",
+        "user_name",
+    ),
+    "source_ip": (
+        "source_ip",
+        "src_ip",
+        "ip",
+        "client_ip",
+        "ipAddress",
+        "ip_address",
+        "sourceIPAddress",
+        "source_ip_address",
+    ),
+    "hostname": ("hostname", "host", "device", "workstation", "computer"),
+    "resource": ("resource", "target", "object", "resourceName", "resource_name"),
+    "status": ("status", "result", "outcome"),
+    "metadata": ("metadata", "meta", "attributes"),
 }
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]*$")
@@ -265,6 +313,18 @@ def normalize_event_id(collector: _Collector, value: Any) -> str:
     return candidate
 
 
+def _pick(raw: Mapping[str, Any], canonical: str) -> Any:
+    """Return a canonical field or the first non-empty alias from FIELD_ALIASES."""
+    value = raw.get(canonical)
+    if value not in (None, ""):
+        return value
+    for alias in FIELD_ALIASES.get(canonical, ()):  # canonical is first alias
+        candidate = raw.get(alias)
+        if candidate not in (None, ""):
+            return candidate
+    return value
+
+
 def normalize_record(
     raw: Mapping[str, Any],
     row: int,
@@ -277,42 +337,42 @@ def normalize_record(
     settings = settings or get_settings()
     collector = _Collector(row)
 
-    event_id = normalize_event_id(collector, raw.get("event_id") or raw.get("id"))
+    event_id = normalize_event_id(collector, _pick(raw, "event_id"))
     try:
-        timestamp = parse_timestamp(raw.get("timestamp"))
+        timestamp = parse_timestamp(_pick(raw, "timestamp"))
     except ValueError as exc:
         collector.add("timestamp", str(exc))
         timestamp = datetime(1970, 1, 1)
-    event_type = normalize_event_type(collector, raw.get("event_type"))
+    event_type = normalize_event_type(collector, _pick(raw, "event_type"))
     username = _clean_text(
         collector,
         "username",
-        raw.get("username"),
+        _pick(raw, "username"),
         max_length=64,
         required=True,
         pattern=USERNAME_PATTERN,
         pattern_hint="username may contain letters, digits, '.', '_', '@', '-'",
     )
-    source_ip = normalize_source_ip(collector, raw.get("source_ip"))
+    source_ip = normalize_source_ip(collector, _pick(raw, "source_ip"))
     hostname = _clean_text(
         collector,
         "hostname",
-        raw.get("hostname"),
+        _pick(raw, "hostname"),
         max_length=64,
         required=True,
         pattern=HOSTNAME_PATTERN,
         pattern_hint="hostname may contain letters, digits, '.', '_', '-'",
     )
-    resource = _clean_text(collector, "resource", raw.get("resource"), max_length=256)
+    resource = _clean_text(collector, "resource", _pick(raw, "resource"), max_length=256)
     status = _clean_text(
         collector,
         "status",
-        raw.get("status"),
+        _pick(raw, "status"),
         max_length=32,
         pattern=STATUS_PATTERN,
         pattern_hint="status may contain letters, digits, spaces, '_' and '-'",
     )
-    metadata = normalize_metadata(collector, raw.get("metadata"), settings)
+    metadata = normalize_metadata(collector, _pick(raw, "metadata"), settings)
 
     collector.fail_if_any()
 

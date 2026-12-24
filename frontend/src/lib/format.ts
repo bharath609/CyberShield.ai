@@ -56,9 +56,17 @@ export function eventTypeTone(eventType: string): string {
       return 'rose'
     case 'login_success':
       return 'teal'
+    case 'mfa_denied':
+      return 'rose'
+    case 'mfa_approved':
+      return 'teal'
     case 'file_access':
       return 'blue'
     case 'privilege_change':
+      return 'amber'
+    case 'ai_prompt':
+      return 'violet'
+    case 'ai_tool_call':
       return 'amber'
     case 'process_start':
       return 'violet'

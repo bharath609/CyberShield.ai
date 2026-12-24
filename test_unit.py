@@ -133,7 +133,8 @@ def test_findings_rules_and_ai_status():
     rules = client.get('/api/v1/rules')
     assert rules.status_code == 200
     assert {item['rule_id'] for item in rules.json()} == {
-        'AUTH-001', 'AUTH-002', 'AUTH-003', 'ACCESS-001', 'ACCESS-002'
+        'AUTH-001', 'AUTH-002', 'AUTH-003', 'AUTH-004', 'AUTH-005',
+        'ACCESS-001', 'ACCESS-002', 'ACCESS-003', 'AI-001', 'AI-002',
     }
 
     status = client.get('/api/v1/ai/status')

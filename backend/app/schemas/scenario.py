@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.enums import EventType, Severity
 
@@ -41,6 +41,7 @@ class ScenarioStage(BaseModel):
     technique: str
     intent: str
     expected_rules: list[str]
+    framework: str = "attack"
     event_count: int = Field(ge=0)
     detected: bool
     blind_spot: bool
@@ -81,6 +82,22 @@ class ScenarioDetection(BaseModel):
     evidence_event_ids: list[str]
     stage_keys: list[str]
     incident_id: str | None = None
+    mitre_framework: str = "attack"
+    mitre_tactics: list[str] = Field(default_factory=list)
+    mitre_techniques: list[dict[str, str]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _mitre(self) -> "ScenarioDetection":
+        from app.rules.base import mitre_for_rule
+
+        mapping = mitre_for_rule(self.rule_id)
+        self.mitre_framework = str(mapping["framework"])
+        self.mitre_tactics = [str(item) for item in mapping["tactics"]]  # type: ignore[union-attr]
+        self.mitre_techniques = [
+            {"id": str(item.get("id", "")), "name": str(item.get("name", ""))}
+            for item in mapping["techniques"]  # type: ignore[union-attr]
+        ]
+        return self
 
 
 class ScenarioIncident(BaseModel):

@@ -10,8 +10,12 @@ class EventType(str, Enum):
 
     login_failed = "login_failed"
     login_success = "login_success"
+    mfa_denied = "mfa_denied"
+    mfa_approved = "mfa_approved"
     file_access = "file_access"
     privilege_change = "privilege_change"
+    ai_prompt = "ai_prompt"
+    ai_tool_call = "ai_tool_call"
     process_start = "process_start"
     other = "other"
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,13 +24,42 @@ from app.core.time import utcnow
 from app.db.session import init_db
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Create any missing tables before the first request."""
+    """Create any missing tables and start the optional connector scheduler."""
     init_db()
-    yield
+    if settings.auth_enabled and settings.auth_secret_is_default:
+        logger.warning(
+            "AUTH_ENABLED=true with the default AUTH_SECRET; set a long random "
+            "AUTH_SECRET before exposing this instance."
+        )
+
+    scheduler_task: asyncio.Task | None = None
+    if settings.connector_sync_enabled:
+        from app.services.connectors import sync_all_due_connectors
+
+        async def _scheduler() -> None:
+            while True:
+                try:
+                    await asyncio.to_thread(sync_all_due_connectors, settings)
+                except Exception:  # noqa: BLE001 - keep the scheduler alive
+                    logger.warning("connector_sync_failed", exc_info=True)
+                await asyncio.sleep(max(30, settings.connector_sync_interval_seconds))
+
+        scheduler_task = asyncio.create_task(_scheduler())
+
+    try:
+        yield
+    finally:
+        if scheduler_task is not None:
+            scheduler_task.cancel()
+            try:
+                await scheduler_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -74,7 +105,16 @@ async def root():
 
 # Include API routes
 from app.api.routes import router as api_router  # noqa: E402, F401
+from app.api.auth_routes import router as auth_router  # noqa: E402
+from app.api.connector_routes import router as connector_router  # noqa: E402
+from app.api.notification_routes import router as notification_router  # noqa: E402
+from app.api.playbook_routes import router as playbook_router  # noqa: E402
+
 app.include_router(api_router)
+app.include_router(auth_router)
+app.include_router(connector_router)
+app.include_router(notification_router)
+app.include_router(playbook_router)
 
 
 # ---------------------------------------------------------------------------

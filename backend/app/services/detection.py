@@ -9,8 +9,13 @@ Rules implemented
 AUTH-001  Repeated failed logins for one account from one source.
 AUTH-002  One source attempting logins against many accounts.
 AUTH-003  Successful login shortly after a failed-login burst.
+AUTH-004  MFA fatigue: repeated denied MFA prompts, optionally followed by approval.
+AUTH-005  Impossible travel: one account signs in from different countries quickly.
 ACCESS-001 Privilege change outside the maintenance window.
 ACCESS-002 Sensitive resource accessed by an account outside the allowlist.
+ACCESS-003 Bulk sensitive resource collection in a short window.
+AI-001    Repeated flagged prompt-injection attempts against an AI agent.
+AI-002    AI agent tool call reaching a sensitive resource outside the allowlist.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from app.models.event import SecurityEvent
 from app.models.finding import Finding
 from app.models.incident import Incident, IncidentEventType
 from app.rules.base import (
+    FLAGGED_AI_STATUSES,
     RULE_EVENT_TYPES,
     RULE_TITLES,
     SEVERITY_ORDER,
@@ -245,6 +251,242 @@ def detect_access_002(events: Sequence[SecurityEvent], cfg: RulesConfig) -> list
     return findings
 
 
+def _meta(event: SecurityEvent, *keys: str) -> str | None:
+    """Return the first non-empty string metadata value for ``keys``."""
+    metadata = event.event_metadata or {}
+    for key in keys:
+        value = metadata.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _geo_country(event: SecurityEvent) -> str | None:
+    value = _meta(event, "geo_country", "country", "country_code", "location_country")
+    return value.upper() if value else None
+
+
+def detect_auth_004(events: Sequence[SecurityEvent], cfg: RulesConfig) -> list[RuleFinding]:
+    """MFA fatigue / push bombing: many denied prompts, optionally followed by approval."""
+    findings: list[RuleFinding] = []
+    denied = [event for event in events if event.event_type == "mfa_denied"]
+    approved = [event for event in events if event.event_type == "mfa_approved"]
+    window = timedelta(minutes=cfg.auth_004_window_minutes)
+    lookahead = timedelta(minutes=cfg.auth_004_approval_lookahead_minutes)
+
+    for (account, source_ip), group in _group(
+        denied, lambda event: (event.username, event.source_ip)
+    ).items():
+        for burst in find_bursts(group, cfg.auth_004_denied_threshold, window):
+            last_denied = burst[-1].timestamp
+            approvals = [
+                event
+                for event in approved
+                if event.username == account
+                and event.source_ip == source_ip
+                and last_denied < event.timestamp <= last_denied + lookahead
+            ]
+            if approvals:
+                success = min(approvals, key=lambda event: event.timestamp)
+                findings.append(
+                    make_finding(
+                        rule_id="AUTH-004",
+                        severity="high",
+                        explanation=(
+                            f"AUTH-004: MFA fatigue on account '{account}' from source "
+                            f"'{source_ip}' — {len(burst)} denied MFA prompt(s) were followed "
+                            f"by an approved prompt at {success.timestamp:%Y-%m-%d %H:%M:%SZ} "
+                            f"within {cfg.auth_004_approval_lookahead_minutes} minutes."
+                        ),
+                        observed_count=len(burst) + 1,
+                        window_start=burst[0].timestamp,
+                        window_end=success.timestamp,
+                        account=str(account),
+                        source_ip=str(source_ip),
+                        evidence_event_ids=[event.event_id for event in burst]
+                        + [success.event_id],
+                    )
+                )
+            else:
+                findings.append(
+                    make_finding(
+                        rule_id="AUTH-004",
+                        severity="medium",
+                        explanation=(
+                            f"AUTH-004: {len(burst)} denied MFA prompts for account "
+                            f"'{account}' from source '{source_ip}' within a "
+                            f"{cfg.auth_004_window_minutes}-minute window; no approval "
+                            "observed in the lookahead period."
+                        ),
+                        observed_count=len(burst),
+                        window_start=burst[0].timestamp,
+                        window_end=burst[-1].timestamp,
+                        account=str(account),
+                        source_ip=str(source_ip),
+                        evidence_event_ids=[event.event_id for event in burst],
+                    )
+                )
+    return findings
+
+
+def detect_auth_005(events: Sequence[SecurityEvent], cfg: RulesConfig) -> list[RuleFinding]:
+    """Impossible travel: same account signs in from two countries within minutes."""
+    findings: list[RuleFinding] = []
+    successes = [
+        event
+        for event in events
+        if event.event_type == "login_success" and _geo_country(event) is not None
+    ]
+    window = timedelta(minutes=cfg.auth_005_max_minutes)
+
+    for account, group in _group(successes, lambda event: event.username).items():
+        ordered = sorted(group, key=lambda event: (event.timestamp, event.event_id))
+        for index, current in enumerate(ordered):
+            current_country = _geo_country(current)
+            prior = [
+                event
+                for event in ordered[:index]
+                if event.timestamp >= current.timestamp - window
+                and _geo_country(event) != current_country
+            ]
+            if not prior:
+                continue
+            previous = max(prior, key=lambda event: (event.timestamp, event.event_id))
+            previous_country = _geo_country(previous)
+            minutes = int((current.timestamp - previous.timestamp).total_seconds() // 60)
+            findings.append(
+                make_finding(
+                    rule_id="AUTH-005",
+                    severity="medium",
+                    explanation=(
+                        f"AUTH-005: account '{account}' signed in from {previous_country} "
+                        f"({previous.source_ip}) and then {current_country} "
+                        f"({current.source_ip}) within {minutes} minute(s), which is "
+                        f"faster than plausible travel (limit {cfg.auth_005_max_minutes} min)."
+                    ),
+                    observed_count=2,
+                    window_start=previous.timestamp,
+                    window_end=current.timestamp,
+                    account=str(account),
+                    source_ip=current.source_ip,
+                    evidence_event_ids=[previous.event_id, current.event_id],
+                )
+            )
+    return findings
+
+
+def detect_access_003(events: Sequence[SecurityEvent], cfg: RulesConfig) -> list[RuleFinding]:
+    """Bulk sensitive collection: many sensitive reads by one account/host quickly."""
+    findings: list[RuleFinding] = []
+    sensitive = {resource.lower() for resource in cfg.sensitive_resources}
+    ignored_statuses = {"failure", "failed", "denied", "blocked"}
+    window = timedelta(minutes=cfg.access_003_window_minutes)
+    accesses = [
+        event
+        for event in events
+        if event.event_type == "file_access"
+        and (event.resource or "").strip().lower() in sensitive
+        and (event.status or "").strip().lower() not in ignored_statuses
+    ]
+
+    for (account, hostname), group in _group(
+        accesses, lambda event: (event.username, event.hostname)
+    ).items():
+        for burst in find_bursts(group, cfg.access_003_threshold, window):
+            resources = sorted({str(event.resource) for event in burst})
+            findings.append(
+                make_finding(
+                    rule_id="ACCESS-003",
+                    severity="high",
+                    explanation=(
+                        f"ACCESS-003: account '{account}' read {len(burst)} sensitive "
+                        f"resource record(s) across {len(resources)} distinct resource(s) "
+                        f"({', '.join(resources)}) from host '{hostname}' within a "
+                        f"{cfg.access_003_window_minutes}-minute window, even if allowlisted."
+                    ),
+                    observed_count=len(burst),
+                    window_start=burst[0].timestamp,
+                    window_end=burst[-1].timestamp,
+                    account=str(account),
+                    source_ip=burst[0].source_ip,
+                    evidence_event_ids=[event.event_id for event in burst],
+                )
+            )
+    return findings
+
+
+def detect_ai_001(events: Sequence[SecurityEvent], cfg: RulesConfig) -> list[RuleFinding]:
+    """Prompt-injection attempts against an AI agent (flagged by the gateway)."""
+    findings: list[RuleFinding] = []
+    flagged = [
+        event
+        for event in events
+        if event.event_type == "ai_prompt"
+        and (event.status or "").strip().lower() in FLAGGED_AI_STATUSES
+    ]
+    window = timedelta(minutes=cfg.ai_001_window_minutes)
+
+    for (account, source_ip), group in _group(
+        flagged, lambda event: (event.username, event.source_ip)
+    ).items():
+        for burst in find_bursts(group, cfg.ai_001_threshold, window):
+            findings.append(
+                make_finding(
+                    rule_id="AI-001",
+                    severity="medium",
+                    explanation=(
+                        f"AI-001: {len(burst)} prompt-injection attempt(s) against an AI "
+                        f"agent were flagged for account '{account}' from source "
+                        f"'{source_ip}' within a {cfg.ai_001_window_minutes}-minute window."
+                    ),
+                    observed_count=len(burst),
+                    window_start=burst[0].timestamp,
+                    window_end=burst[-1].timestamp,
+                    account=str(account),
+                    source_ip=str(source_ip),
+                    evidence_event_ids=[event.event_id for event in burst],
+                )
+            )
+    return findings
+
+
+def detect_ai_002(events: Sequence[SecurityEvent], cfg: RulesConfig) -> list[RuleFinding]:
+    """AI agent tool call reaching a sensitive resource outside the allowlist."""
+    findings: list[RuleFinding] = []
+    sensitive = {resource.lower() for resource in cfg.sensitive_resources}
+    allowlist = {
+        resource.lower(): {account.lower() for account in accounts}
+        for resource, accounts in (cfg.resource_allowlist or {}).items()
+    }
+
+    for event in events:
+        if event.event_type != "ai_tool_call":
+            continue
+        resource = (event.resource or "").strip()
+        if not resource or resource.lower() not in sensitive:
+            continue
+        if event.username.lower() in allowlist.get(resource.lower(), set()):
+            continue
+        findings.append(
+            make_finding(
+                rule_id="AI-002",
+                severity="high",
+                explanation=(
+                    f"AI-002: AI agent tool call by account '{event.username}' from "
+                    f"source '{event.source_ip}' (host '{event.hostname}') reached sensitive "
+                    f"resource '{resource}' without being on its allowlist."
+                ),
+                observed_count=1,
+                window_start=event.timestamp,
+                window_end=event.timestamp,
+                account=event.username,
+                source_ip=event.source_ip,
+                evidence_event_ids=[event.event_id],
+            )
+        )
+    return findings
+
+
 def detect_all(events: Sequence[SecurityEvent], settings: Settings) -> list[RuleFinding]:
     """Run every deterministic rule and return the combined findings."""
     cfg = RulesConfig.from_settings(settings)
@@ -253,8 +495,13 @@ def detect_all(events: Sequence[SecurityEvent], settings: Settings) -> list[Rule
     findings.extend(detect_auth_001(ordered, cfg))
     findings.extend(detect_auth_002(ordered, cfg))
     findings.extend(detect_auth_003(ordered, cfg))
+    findings.extend(detect_auth_004(ordered, cfg))
+    findings.extend(detect_auth_005(ordered, cfg))
     findings.extend(detect_access_001(ordered, cfg))
     findings.extend(detect_access_002(ordered, cfg))
+    findings.extend(detect_access_003(ordered, cfg))
+    findings.extend(detect_ai_001(ordered, cfg))
+    findings.extend(detect_ai_002(ordered, cfg))
     return findings
 
 
@@ -263,19 +510,34 @@ def detect_all(events: Sequence[SecurityEvent], settings: Settings) -> list[Rule
 # ----------------------------------------------------------------------
 
 
-def _finding_key(finding: RuleFinding, window_minutes: int) -> str:
+def _finding_key(
+    finding: RuleFinding, window_minutes: int, tenant_id: str = "default"
+) -> str:
     bucket = floor_to_bucket(finding.window_start, window_minutes).isoformat()
-    return f"{finding.rule_id}:{finding.account or 'N/A'}:{finding.source_ip or 'N/A'}:{bucket}"
+    key = f"{finding.rule_id}:{finding.account or 'N/A'}:{finding.source_ip or 'N/A'}:{bucket}"
+    if tenant_id and tenant_id != "default":
+        key = f"{tenant_id}:{key}"
+    return key
 
 
-def _incident_id(account: str | None, source_ip: str | None, window_start: datetime, window_minutes: int) -> str:
+def _incident_id(
+    account: str | None,
+    source_ip: str | None,
+    window_start: datetime,
+    window_minutes: int,
+    tenant_id: str = "default",
+) -> str:
     bucket = floor_to_bucket(window_start, window_minutes).isoformat()
-    digest = hashlib.sha1(f"{account}|{source_ip}|{bucket}".encode("utf-8")).hexdigest()[:16]
+    seed = f"{account}|{source_ip}|{bucket}"
+    if tenant_id and tenant_id != "default":
+        seed = f"{tenant_id}|{seed}"
+    digest = hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16]
     return f"inc-{digest}"
 
 
-def _load_events(db: Session) -> list[SecurityEvent]:
-    return list(db.execute(select(SecurityEvent)).scalars().all())
+def _load_events(db: Session, tenant_id: str = "default") -> list[SecurityEvent]:
+    stmt = select(SecurityEvent).where(SecurityEvent.tenant_id == tenant_id)
+    return list(db.execute(stmt).scalars().all())
 
 
 def run_detection(
@@ -283,15 +545,17 @@ def run_detection(
     settings: Settings | None = None,
     *,
     events: Sequence[SecurityEvent] | None = None,
+    tenant_id: str = "default",
 ) -> DetectionSummary:
     """Evaluate all rules, upsert findings, and correlate incidents.
 
     The function is idempotent: running it twice over the same events updates
-    the same rows instead of duplicating them.
+    the same rows instead of duplicating them. All reads and writes are scoped
+    to ``tenant_id`` so organizations never see each other's data.
     """
     settings = settings or get_settings()
     cfg = RulesConfig.from_settings(settings)
-    all_events = list(events) if events is not None else _load_events(db)
+    all_events = list(events) if events is not None else _load_events(db, tenant_id)
     rule_findings = detect_all(all_events, settings)
 
     rule_hits: dict[str, int] = defaultdict(int)
@@ -300,13 +564,14 @@ def run_detection(
     created = updated = 0
 
     for rule_finding in rule_findings:
-        key = _finding_key(rule_finding, cfg.correlation_window_minutes)
+        key = _finding_key(rule_finding, cfg.correlation_window_minutes, tenant_id)
         current_keys.add(key)
         rule_hits[rule_finding.rule_id] += 1
 
         existing = db.execute(select(Finding).where(Finding.finding_key == key)).scalar_one_or_none()
         if existing is None:
             existing = Finding(
+                tenant_id=tenant_id,
                 finding_key=key,
                 rule_id=rule_finding.rule_id,
                 rule_name=rule_finding.rule_name,
@@ -341,7 +606,9 @@ def run_detection(
     # Remove findings that were not produced by the current event set.
     stale_findings = [
         finding
-        for finding in db.execute(select(Finding)).scalars().all()
+        for finding in db.execute(
+            select(Finding).where(Finding.tenant_id == tenant_id)
+        ).scalars().all()
         if finding.finding_key not in current_keys
     ]
     removed = len(stale_findings)
@@ -362,15 +629,22 @@ def run_detection(
         lead = max(group, key=lambda finding: (SEVERITY_ORDER.get(finding.severity, 0), finding.risk_score))
         first_seen = min(finding.window_start for finding in group)
         last_seen = max(finding.window_end for finding in group)
-        incident_id = _incident_id(account, source_ip, first_seen, cfg.correlation_window_minutes)
+        incident_id = _incident_id(
+            account, source_ip, first_seen, cfg.correlation_window_minutes, tenant_id
+        )
         incident_ids.add(incident_id)
 
         rule_ids = sorted({finding.rule_id for finding in group})
         title = f"{lead.rule_name} — {account or 'unknown account'} / {source_ip or 'unknown source'}"
 
-        incident = db.execute(select(Incident).where(Incident.incident_id == incident_id)).scalar_one_or_none()
+        incident = db.execute(
+            select(Incident).where(
+                Incident.incident_id == incident_id, Incident.tenant_id == tenant_id
+            )
+        ).scalar_one_or_none()
         if incident is None:
             incident = Incident(
+                tenant_id=tenant_id,
                 incident_id=incident_id,
                 title=title,
                 severity=lead.severity,
@@ -417,7 +691,9 @@ def run_detection(
     # with corrected data).  Notes cascade with the incident.
     stale_incidents = [
         incident
-        for incident in db.execute(select(Incident)).scalars().all()
+        for incident in db.execute(
+            select(Incident).where(Incident.tenant_id == tenant_id)
+        ).scalars().all()
         if incident.incident_id not in incident_ids
     ]
     for incident in stale_incidents:

@@ -17,6 +17,7 @@ EXPECTED = {
     'insider-grab': 33,
     'privilege-window': 50,
     'low-and-slow': 0,
+    'ai-agent-hijack': 100,
 }
 
 
@@ -71,6 +72,16 @@ def test_all_scenarios_replay():
     assert slow['verdict'] == 'Blind spot'
     assert len(slow['blind_spots']) == 3
     assert slow['mean_time_to_detect_seconds'] is None
+
+    ai_era = _run('ai-agent-hijack')
+    assert set(ai_era['rule_ids']) == {
+        'AI-001', 'AI-002', 'AUTH-004', 'AUTH-005', 'ACCESS-002', 'ACCESS-003'
+    }, ai_era['rule_ids']
+    assert all(stage['detected'] for stage in ai_era['stages'])
+    assert [stage['framework'] for stage in ai_era['stages'][:2]] == ['atlas', 'atlas']
+    assert ai_era['false_positive_events'] == 0
+    assert ai_era['mean_time_to_detect_seconds'] == 40
+    assert len(ai_era['incidents']) == 3
     print('PASS: test_all_scenarios_replay')
 
 

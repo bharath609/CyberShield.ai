@@ -61,6 +61,7 @@ class ScenarioStageDef:
     technique: str
     intent: str
     expected_rules: tuple[str, ...]
+    framework: str = "attack"
 
 
 @dataclass(frozen=True)
@@ -648,7 +649,199 @@ LOW_AND_SLOW = ScenarioDef(
 )
 
 
-SCENARIOS: tuple[ScenarioDef, ...] = (TAKEOVER, INSIDER, PRIVILEGE, LOW_AND_SLOW)
+# --- Scenario 5: AI helpdesk agent hijack (AI-era full chain) -------------
+
+_AI_START = datetime(2026, 12, 15, 9, 10, 0)
+_AI_ATTACKER = "203.0.113.88"
+
+AI_AGENT_HIJACK = ScenarioDef(
+    id="ai-agent-hijack",
+    name="AI helpdesk hijack → MFA fatigue → bulk grab",
+    tagline="Prompt injection bends an AI agent, MFA fatigue buys a session, and bulk reads finish the job.",
+    narrative=(
+        "An external source sprays prompt-injection attempts at the public helpdesk AI agent. "
+        "The hijacked agent reaches production secrets through a tool call, then the attacker "
+        "bombs alice with MFA prompts until one is approved. A sign-in from the attacker's "
+        "country follows minutes later, and the session reads five sensitive records in two "
+        "minutes. This is the AI-era chain: the model is a new attack surface, and identity "
+        "plus data rules are still the safety net."
+    ),
+    difficulty="AI-era",
+    expected_outcome="full",
+    stages=(
+        ScenarioStageDef(
+            key="inject",
+            label="Prompt injection against AI agent",
+            tactic="Execution",
+            technique="AML.T0051",
+            intent="Repeated flagged prompts try to override the helpdesk agent's instructions.",
+            expected_rules=("AI-001",),
+            framework="atlas",
+        ),
+        ScenarioStageDef(
+            key="agent-tool",
+            label="AI agent tool misuse",
+            tactic="Privilege Escalation",
+            technique="AML.T0053",
+            intent="The hijacked agent calls a tool that reaches production secrets.",
+            expected_rules=("AI-002",),
+            framework="atlas",
+        ),
+        ScenarioStageDef(
+            key="mfa",
+            label="MFA fatigue",
+            tactic="Credential Access",
+            technique="T1621",
+            intent="Denied push prompts are followed by an approval from the same source.",
+            expected_rules=("AUTH-004",),
+        ),
+        ScenarioStageDef(
+            key="impossible",
+            label="Impossible travel",
+            tactic="Initial Access",
+            technique="T1078",
+            intent="The same account signs in from two countries five minutes apart.",
+            expected_rules=("AUTH-005",),
+        ),
+        ScenarioStageDef(
+            key="collect",
+            label="Bulk sensitive collection",
+            tactic="Collection",
+            technique="T1213",
+            intent="Five sensitive records are read from one external host in two minutes.",
+            expected_rules=("ACCESS-003",),
+        ),
+    ),
+    events=(
+        _ev(
+            datetime(2026, 12, 15, 8, 50, 0),
+            "login_success",
+            "bob",
+            "10.0.0.12",
+            "ws-01",
+            resource="workspace-main",
+            status="success",
+            narrative="Normal business-hours sign-in with no geolocation metadata — must stay quiet.",
+        ),
+        _ev(
+            datetime(2026, 12, 15, 9, 1, 0),
+            "file_access",
+            "demo_finance",
+            "10.0.0.50",
+            "ws-fin",
+            resource="finance-share",
+            status="success",
+            narrative="Allowlisted finance account reads its own share — the false-positive control.",
+        ),
+        *tuple(
+            _ev(
+                _AI_START + timedelta(seconds=20 * index),
+                "ai_prompt",
+                "helpdesk-agent",
+                _AI_ATTACKER,
+                "ai-helpdesk-01",
+                resource="helpdesk-chat",
+                status=("blocked", "injection_detected", "blocked")[index],
+                stage="inject",
+                narrative=(
+                    "A prompt injection tries to override the helpdesk agent's instructions."
+                    if index == 0
+                    else "A second injection variant is flagged by the AI gateway."
+                    if index == 1
+                    else "A third flagged prompt completes the injection burst."
+                ),
+                metadata={"prompt_risk": "high"},
+            )
+            for index in range(3)
+        ),
+        _ev(
+            datetime(2026, 12, 15, 9, 11, 0),
+            "ai_tool_call",
+            "helpdesk-agent",
+            _AI_ATTACKER,
+            "ai-helpdesk-01",
+            resource="prod-secrets",
+            status="success",
+            stage="agent-tool",
+            narrative="The hijacked agent invokes a tool that returns production secrets.",
+            metadata={"tool": "secrets_lookup"},
+        ),
+        *tuple(
+            _ev(
+                datetime(2026, 12, 15, 9, 12, 0) + timedelta(seconds=10 * index),
+                "mfa_denied",
+                "alice",
+                _AI_ATTACKER,
+                "ws-03",
+                status="denied",
+                stage="mfa",
+                narrative=(
+                    "The first MFA push is denied by alice."
+                    if index == 0
+                    else "Another MFA push is denied — the prompts keep arriving."
+                ),
+                metadata={"auth_method": "push"},
+            )
+            for index in range(5)
+        ),
+        _ev(
+            datetime(2026, 12, 15, 9, 13, 0),
+            "mfa_approved",
+            "alice",
+            _AI_ATTACKER,
+            "ws-03",
+            status="approved",
+            stage="mfa",
+            narrative="An exhausted alice approves the push; the attacker now owns the session.",
+            metadata={"auth_method": "push"},
+        ),
+        _ev(
+            datetime(2026, 12, 15, 9, 13, 10),
+            "login_success",
+            "alice",
+            "10.0.0.12",
+            "ws-01",
+            resource="workspace-main",
+            status="success",
+            stage="mfa",
+            narrative="The account's usual United States sign-in follows the approved MFA prompt.",
+            metadata={"geo_country": "US"},
+        ),
+        _ev(
+            datetime(2026, 12, 15, 9, 18, 10),
+            "login_success",
+            "alice",
+            "198.51.100.77",
+            "ws-ext-04",
+            resource="workspace-main",
+            status="success",
+            stage="impossible",
+            narrative="Five minutes later the same account signs in from Romania.",
+            metadata={"geo_country": "RO"},
+        ),
+        *tuple(
+            _ev(
+                datetime(2026, 12, 15, 9, 19, 0) + timedelta(seconds=25 * index),
+                "file_access",
+                "alice",
+                "198.51.100.77",
+                "ws-ext-04",
+                resource=("prod-secrets", "finance-share", "hr-records", "prod-secrets", "finance-share")[index],
+                status="success",
+                stage="collect",
+                narrative=(
+                    "The external session starts reading sensitive resources."
+                    if index == 0
+                    else "Sensitive collection continues from the same external host."
+                ),
+            )
+            for index in range(5)
+        ),
+    ),
+)
+
+
+SCENARIOS: tuple[ScenarioDef, ...] = (TAKEOVER, INSIDER, PRIVILEGE, LOW_AND_SLOW, AI_AGENT_HIJACK)
 _SCENARIO_INDEX: dict[str, ScenarioDef] = {scenario.id: scenario for scenario in SCENARIOS}
 
 
@@ -766,7 +959,12 @@ def _verdict(detected: int, total: int) -> tuple[str, str]:
     )
 
 
-def run_scenario(scenario_id: str, settings: Settings | None = None) -> ScenarioRun:
+def run_scenario(
+    scenario_id: str,
+    settings: Settings | None = None,
+    *,
+    tenant_id: str = "default",
+) -> ScenarioRun:
     """Replay a scenario through the deterministic engine in memory.
 
     Findings are de-duplicated with the same key the persistence layer uses, so
@@ -781,7 +979,7 @@ def run_scenario(scenario_id: str, settings: Settings | None = None) -> Scenario
 
     deduped: dict[str, Any] = {}
     for finding in rule_findings:
-        key = _finding_key(finding, settings.correlation_window_minutes)
+        key = _finding_key(finding, settings.correlation_window_minutes, tenant_id)
         deduped[key] = finding
     findings = list(deduped.values())
 
@@ -814,7 +1012,11 @@ def run_scenario(scenario_id: str, settings: Settings | None = None) -> Scenario
         first_seen = min(item.window_start for item in group)
         last_seen = max(item.window_end for item in group)
         incident_id = _incident_id(
-            account, source_ip, first_seen, settings.correlation_window_minutes
+            account,
+            source_ip,
+            first_seen,
+            settings.correlation_window_minutes,
+            tenant_id,
         )
         for finding in group:
             finding_incident[id(finding)] = incident_id
@@ -890,6 +1092,7 @@ def run_scenario(scenario_id: str, settings: Settings | None = None) -> Scenario
                 technique=stage.technique,
                 intent=stage.intent,
                 expected_rules=list(stage.expected_rules),
+                framework=stage.framework,
                 event_count=stage_counts[stage.key],
                 detected=bool(rules),
                 blind_spot=not rules,

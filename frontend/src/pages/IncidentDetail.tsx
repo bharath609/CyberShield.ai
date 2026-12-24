@@ -1,16 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { api } from '../api/client'
-import type { AIExplainResponse, IncidentDetail as IncidentDetailType, IncidentStatus } from '../api/types'
+import type {
+  AIExplainResponse,
+  IncidentDetail as IncidentDetailType,
+  IncidentStatus,
+  NotificationDelivery,
+  ResponseAction,
+} from '../api/types'
+import { MitreBadges } from '../components/MitreBadges'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorNotice, Loading } from '../components/State'
+import { useAuth } from '../lib/auth'
 import { downloadJson, eventTypeTone, formatDate, humanize } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
 export function IncidentDetail() {
   const { incidentId = '' } = useParams()
+  const { user } = useAuth()
   const { data, error, loading, reload } = useAsync<IncidentDetailType>(
     () => api.incident(incidentId),
     [incidentId],
@@ -22,10 +31,85 @@ export function IncidentDetail() {
   const [explaining, setExplaining] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [explanation, setExplanation] = useState<AIExplainResponse | null>(null)
+  const [actions, setActions] = useState<ResponseAction[]>([])
+  const [actionsLoading, setActionsLoading] = useState(true)
+  const [responseBusy, setResponseBusy] = useState(false)
+  const [deliveries, setDeliveries] = useState<NotificationDelivery[] | null>(null)
 
   useEffect(() => {
     setExplanation(data?.ai_explanation ?? null)
   }, [data])
+
+  useEffect(() => {
+    if (user) setAuthor(user.name || user.email)
+    // Set the default note author once per signed-in identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, user?.email])
+
+  const loadActions = useCallback(async () => {
+    if (!incidentId) return
+    setActionsLoading(true)
+    try {
+      setActions(await api.responseActions({ incident_id: incidentId }))
+    } catch {
+      setActions([])
+    } finally {
+      setActionsLoading(false)
+    }
+  }, [incidentId])
+
+  useEffect(() => {
+    void loadActions()
+  }, [loadActions])
+
+  const canWrite = user?.role !== 'viewer'
+  const canApprove = user?.role === 'admin'
+
+  async function refreshActions() {
+    await loadActions()
+    reload()
+  }
+
+  async function runPlaybooks() {
+    setResponseBusy(true)
+    setActionError(null)
+    try {
+      await api.evaluatePlaybooks([data!.incident_id])
+      await refreshActions()
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setResponseBusy(false)
+    }
+  }
+
+  async function decideAction(actionId: number, decision: 'approve' | 'reject') {
+    setResponseBusy(true)
+    setActionError(null)
+    try {
+      if (decision === 'approve') await api.approveResponseAction(actionId)
+      else await api.rejectResponseAction(actionId)
+      await refreshActions()
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setResponseBusy(false)
+    }
+  }
+
+  async function notifyChannels() {
+    setResponseBusy(true)
+    setActionError(null)
+    setDeliveries(null)
+    try {
+      setDeliveries(await api.notifyIncident(data!.incident_id))
+      await loadActions()
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setResponseBusy(false)
+    }
+  }
 
   if (loading && !data) return <Loading label="Loading incident…" />
   if (error && !data) return <ErrorNotice message={error} onRetry={reload} />
@@ -114,7 +198,7 @@ export function IncidentDetail() {
             <span>Status</span>
             <select
               value={data.status}
-              disabled={saving}
+              disabled={saving || !canWrite}
               onChange={(event) => void updateStatus(event.target.value as IncidentStatus)}
             >
               <option value="new">New</option>
@@ -147,7 +231,7 @@ export function IncidentDetail() {
                     className="button button--ghost button--small"
                     type="button"
                     onClick={refreshExplanation}
-                    disabled={explaining}
+                    disabled={explaining || !canWrite}
                   >
                     {explaining
                       ? 'Generating…'
@@ -194,6 +278,133 @@ export function IncidentDetail() {
           <article className="panel">
             <div className="panel-header">
               <div>
+                <h2>Response actions</h2>
+                <p className="muted small">
+                  Approval-gated playbook steps. Containment is simulated unless live response is
+                  explicitly enabled.
+                </p>
+              </div>
+              <div className="header-actions">
+                <button
+                  className="button button--ghost button--small"
+                  type="button"
+                  onClick={() => void notifyChannels()}
+                  disabled={responseBusy || !canWrite}
+                >
+                  Send alert
+                </button>
+                <button
+                  className="button button--ghost button--small"
+                  type="button"
+                  onClick={() => void runPlaybooks()}
+                  disabled={responseBusy || !canWrite}
+                >
+                  {responseBusy ? 'Working…' : 'Run playbooks'}
+                </button>
+              </div>
+            </div>
+
+            {deliveries ? (
+              deliveries.length === 0 ? (
+                <p className="muted small">
+                  No matching enabled notification channels were found. Add one under
+                  Administration → Notifications.
+                </p>
+              ) : (
+                <div className="delivery-list">
+                  {deliveries.map((delivery) => (
+                    <div className="delivery-row" key={delivery.id}>
+                      <span className={`badge badge--${delivery.status === 'delivered' ? 'teal' : 'rose'}`}>
+                        {delivery.status}
+                      </span>
+                      <span>
+                        <strong>{delivery.channel_name}</strong>{' '}
+                        <span className="muted small">{delivery.detail ?? ''}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : null}
+
+            {actionsLoading ? (
+              <p className="muted">Loading response actions…</p>
+            ) : actions.length === 0 ? (
+              <p className="muted">
+                No response actions queued for this incident. Use <strong>Run playbooks</strong> to
+                evaluate enabled playbooks.
+              </p>
+            ) : (
+              <div className="action-list">
+                {actions.map((action) => (
+                  <div className="action-row" key={action.id}>
+                    <div className="action-main">
+                      <div className="finding-tags">
+                        <span className="chip chip--accent tiny mono">{humanize(action.action_type)}</span>
+                        <span
+                          className={`badge badge--${
+                            action.status === 'pending_approval'
+                              ? 'amber'
+                              : action.status === 'failed' || action.status === 'rejected'
+                                ? 'rose'
+                                : 'teal'
+                          }`}
+                        >
+                          {humanize(action.status)}
+                        </span>
+                        {action.target ? (
+                          <span className="muted tiny mono">{action.target}</span>
+                        ) : null}
+                      </div>
+                      <p className="muted tiny">
+                        {action.playbook_name || 'Manual action'} · requested by {action.requested_by}
+                      </p>
+                      {action.result ? (
+                        <p className="small action-result">
+                          {typeof action.result.message === 'string'
+                            ? action.result.message
+                            : JSON.stringify(action.result).slice(0, 300)}
+                        </p>
+                      ) : null}
+                      {action.error ? <p className="warning-text">{action.error}</p> : null}
+                    </div>
+                    {action.status === 'pending_approval' ? (
+                      canApprove ? (
+                        <div className="header-actions">
+                          <button
+                            className="button button--primary button--small"
+                            type="button"
+                            disabled={responseBusy}
+                            onClick={() => void decideAction(action.id, 'approve')}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            className="button button--ghost button--small"
+                            type="button"
+                            disabled={responseBusy}
+                            onClick={() => void decideAction(action.id, 'reject')}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="muted tiny">Admin approval required</span>
+                      )
+                    ) : action.approved_by || action.rejected_by ? (
+                      <span className="muted tiny">
+                        {action.approved_by ? `Approved by ${action.approved_by}` : `Rejected by ${action.rejected_by}`}
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+
+          <article className="panel">
+            <div className="panel-header">
+              <div>
                 <h2>Findings</h2>
                 <p className="muted small">{data.findings.length} deterministic rule hit(s)</p>
               </div>
@@ -211,6 +422,11 @@ export function IncidentDetail() {
                       {formatDate(finding.window_start)} → {formatDate(finding.window_end)}
                     </span>
                   </div>
+                  <MitreBadges
+                    framework={finding.mitre_framework}
+                    tactics={finding.mitre_tactics}
+                    techniques={finding.mitre_techniques}
+                  />
                   <p>{finding.explanation}</p>
                   <div className="finding-foot">
                     <span className="muted tiny">Observed {finding.observed_count} time(s)</span>
@@ -315,7 +531,11 @@ export function IncidentDetail() {
                   placeholder="What did you check? What is the conclusion?"
                 />
               </label>
-              <button className="button button--primary" type="submit" disabled={saving || !note.trim()}>
+              <button
+                className="button button--primary"
+                type="submit"
+                disabled={saving || !note.trim() || !canWrite}
+              >
                 {saving ? 'Saving…' : 'Add note'}
               </button>
             </form>
@@ -374,6 +594,12 @@ export function IncidentDetail() {
                 </span>
               ))}
             </div>
+            <MitreBadges
+              framework={data.mitre_framework}
+              tactics={data.mitre_tactics}
+              techniques={data.mitre_techniques}
+              showTactics
+            />
             <p className="muted small">
               Rules are deterministic. Changing thresholds requires a backend configuration change
               and a fresh analysis run.

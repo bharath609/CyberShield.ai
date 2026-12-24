@@ -1,5 +1,6 @@
 import { api } from '../api/client'
 import type { AIStatus, RuleInfo } from '../api/types'
+import { MitreBadges } from '../components/MitreBadges'
 import { ErrorNotice, Loading } from '../components/State'
 import { humanize } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
@@ -26,7 +27,9 @@ export function Rules() {
           <p className="eyebrow">Detection</p>
           <h1>Rules &amp; explanation mode</h1>
           <p className="muted">
-            Rules are deterministic and auditable. AI is an optional explanation layer only.
+            Rules are deterministic and auditable — including the AI-era pack for MFA fatigue,
+            impossible travel, bulk collection, and AI agent abuse. Each rule maps to MITRE
+            ATT&amp;CK or MITRE ATLAS. AI is an optional explanation layer only.
           </p>
         </div>
         <div className="header-actions">
@@ -88,6 +91,12 @@ export function Rules() {
               </div>
             </div>
             <h2>{rule.title}</h2>
+            <MitreBadges
+              framework={rule.framework}
+              tactics={rule.tactics}
+              techniques={rule.techniques}
+              showTactics
+            />
             <h3>Investigation checks</h3>
             <ul className="list">
               {rule.investigation_checks.map((check) => (

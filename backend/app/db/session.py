@@ -6,7 +6,7 @@ import logging
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -62,12 +62,73 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+def _migrate_legacy_schema() -> None:
+    """Add multi-tenant columns and indexes to databases created before v2.
+
+    This is a deliberately small, idempotent forward migration: it only adds
+    columns/indexes and never drops user data.
+    """
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table in ("security_events", "findings", "incidents", "incident_notes"):
+            if table not in tables:
+                continue
+            columns = {column["name"] for column in inspector.get_columns(table)}
+            if "tenant_id" not in columns:
+                conn.execute(
+                    text(
+                        f"ALTER TABLE {table} ADD COLUMN tenant_id VARCHAR(64) "
+                        "NOT NULL DEFAULT 'default'"
+                    )
+                )
+                logger.info("migrated_table_tenant_id", extra={"table": table})
+
+        if engine.dialect.name == "sqlite" and "security_events" in tables:
+            # Older builds made event_id globally unique. Multi-tenant isolation
+            # needs (tenant_id, event_id) uniqueness instead.
+            for index in inspector.get_indexes("security_events"):
+                if index.get("unique") and index.get("column_names") == ["event_id"]:
+                    conn.execute(text(f'DROP INDEX IF EXISTS "{index["name"]}"'))
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_security_events_event_id "
+                    "ON security_events (event_id)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_security_events_tenant_event "
+                    "ON security_events (tenant_id, event_id)"
+                )
+            )
+
+
+def _bootstrap_default_tenant() -> None:
+    """Ensure the local workspace exists and has starter playbooks."""
+    from app.models.tenant import Tenant
+    from app.services.playbooks import seed_starter_playbooks
+
+    with SessionLocal() as db:
+        tenant = db.get(Tenant, "default")
+        if tenant is None:
+            db.add(Tenant(id="default", name="Local workspace", slug="default", plan="local"))
+            db.commit()
+        seed_starter_playbooks(db, "default")
+        db.commit()
+
+
 def init_db() -> None:
-    """Create tables that do not exist yet.
+    """Create tables that do not exist yet and run safe forward migrations.
 
     Importing the models module registers every table on ``Base.metadata``.
     """
     from app import models  # noqa: F401  (import side effect: table registration)
 
     Base.metadata.create_all(bind=engine)
+    _migrate_legacy_schema()
+    try:
+        _bootstrap_default_tenant()
+    except Exception:  # noqa: BLE001 - bootstrap must never block startup
+        logger.warning("default_tenant_bootstrap_failed", exc_info=True)
     logger.info("database_ready", extra={"database_url": settings.database_url})

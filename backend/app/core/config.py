@@ -153,6 +153,16 @@ class Settings(BaseSettings):
     auth_003_window_minutes: int = 5
     auth_003_lookahead_minutes: int = 10
 
+    # --- AI-era identity and AI-agent rules ------------------------------
+    auth_004_denied_threshold: int = 5
+    auth_004_window_minutes: int = 10
+    auth_004_approval_lookahead_minutes: int = 10
+    auth_005_max_minutes: int = 60
+    access_003_threshold: int = 5
+    access_003_window_minutes: int = 10
+    ai_001_threshold: int = 3
+    ai_001_window_minutes: int = 10
+
     # --- Access rules ----------------------------------------------------
     maintenance_start_hour: int = 2
     maintenance_end_hour: int = 4
@@ -168,6 +178,36 @@ class Settings(BaseSettings):
 
     # --- CORS ------------------------------------------------------------
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # --- Authentication and multi-tenancy --------------------------------
+    # Local desktop mode keeps auth off so the single-user console works out
+    # of the box. Hosted deployments must set AUTH_ENABLED=true.
+    auth_enabled: bool = False
+    auth_secret: SecretStr = SecretStr("local-dev-insecure-secret-change-me")
+    access_token_minutes: int = 480
+    allow_public_signup: bool = True
+    password_min_length: int = 8
+
+    # --- Live log connectors ---------------------------------------------
+    connector_sync_enabled: bool = False
+    connector_sync_interval_seconds: int = 300
+    connector_http_timeout_seconds: float = 20.0
+    connector_max_events_per_sync: int = 500
+
+    # --- Response playbooks ----------------------------------------------
+    playbooks_enabled: bool = True
+    # Dry-run is the safe default: containment actions are recorded as
+    # "simulated" until an operator explicitly sets RESPONSE_DRY_RUN=false.
+    response_dry_run: bool = True
+    # When live, identity/network actions are forwarded to this webhook
+    # (your SOAR / automation endpoint) with a signed JSON payload.
+    response_webhook_url: str = ""
+
+    # --- Alerts ----------------------------------------------------------
+    notifications_enabled: bool = True
+    notification_min_severity: str = "high"
+    # Optional public URL used to build clickable links in alert messages.
+    public_base_url: str = ""
 
     # --- Optional AI explainer -------------------------------------------
     # Off by default: the app is fully functional and deterministic without it.
@@ -197,7 +237,9 @@ class Settings(BaseSettings):
         return value.rstrip("/") or "/api/v1"
 
     @field_validator("auth_001_threshold", "auth_002_account_threshold",
-                     "auth_003_failure_threshold", "upload_max_rows",
+                     "auth_003_failure_threshold", "auth_004_denied_threshold",
+                     "auth_005_max_minutes", "access_003_threshold",
+                     "ai_001_threshold", "upload_max_rows",
                      "upload_max_bytes", "correlation_window_minutes",
                      "ai_max_evidence_events", "ai_max_output_tokens")
     @classmethod
@@ -206,12 +248,32 @@ class Settings(BaseSettings):
             raise ValueError("must be a positive integer")
         return value
 
-    @field_validator("ai_timeout_seconds")
+    @field_validator("ai_timeout_seconds", "connector_http_timeout_seconds")
     @classmethod
     def _positive_timeout(cls, value: float) -> float:
         if value <= 0:
-            raise ValueError("ai_timeout_seconds must be positive")
+            raise ValueError("timeout must be positive")
         return value
+
+    @field_validator(
+        "access_token_minutes",
+        "password_min_length",
+        "connector_sync_interval_seconds",
+        "connector_max_events_per_sync",
+    )
+    @classmethod
+    def _positive_security_int(cls, value: int) -> int:
+        if value <= 0:
+            raise ValueError("must be a positive integer")
+        return value
+
+    @field_validator("notification_min_severity")
+    @classmethod
+    def _valid_notification_severity(cls, value: str) -> str:
+        normalized = (value or "high").strip().lower()
+        if normalized not in {"low", "medium", "high"}:
+            raise ValueError("notification_min_severity must be low, medium, or high")
+        return normalized
 
     @field_validator("ai_temperature")
     @classmethod
@@ -296,6 +358,14 @@ class Settings(BaseSettings):
     @property
     def ai_api_key_present(self) -> bool:
         return self.ai_api_key is not None and bool(self.ai_api_key.get_secret_value().strip())
+
+    @property
+    def auth_secret_value(self) -> str:
+        return self.auth_secret.get_secret_value()
+
+    @property
+    def auth_secret_is_default(self) -> bool:
+        return self.auth_secret_value == "local-dev-insecure-secret-change-me"
 
     @property
     def ai_is_configured(self) -> bool:

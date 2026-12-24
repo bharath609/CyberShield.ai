@@ -58,7 +58,7 @@ function rangeStart(value: RangeValue): string | undefined {
 }
 
 export function Dashboard() {
-  const [range, setRange] = useState<RangeValue>(30)
+  const [range, setRange] = useState<RangeValue>('all')
   const [loadingDemo, setLoadingDemo] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const { data, error, loading, reload } = useAsync<DashboardData>(async () => {

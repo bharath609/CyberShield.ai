@@ -2,6 +2,17 @@ export type Severity = 'high' | 'medium' | 'low'
 export type IncidentStatus = 'new' | 'reviewing' | 'resolved'
 export type ExplanationMode = 'ai' | 'deterministic' | 'fallback' | 'unavailable'
 
+export interface MitreTechnique {
+  id: string
+  name: string
+}
+
+export interface MitreFields {
+  mitre_framework: string
+  mitre_tactics: string[]
+  mitre_techniques: MitreTechnique[]
+}
+
 export interface SecurityEvent {
   id: number
   event_id: string
@@ -16,7 +27,7 @@ export interface SecurityEvent {
   created_at: string
 }
 
-export interface Finding {
+export interface Finding extends MitreFields {
   id: number
   rule_id: string
   rule_name: string
@@ -32,7 +43,7 @@ export interface Finding {
   created_at: string
 }
 
-export interface Incident {
+export interface Incident extends MitreFields {
   incident_id: string
   title: string
   severity: Severity
@@ -150,6 +161,9 @@ export interface RuleInfo {
   title: string
   event_types: string[]
   investigation_checks: string[]
+  framework: string
+  tactics: string[]
+  techniques: MitreTechnique[]
 }
 
 export interface AIStatus {
@@ -183,6 +197,7 @@ export interface ScenarioStage {
   technique: string
   intent: string
   expected_rules: string[]
+  framework: string
   event_count: number
   detected: boolean
   blind_spot: boolean
@@ -205,7 +220,7 @@ export interface ScenarioEvent {
   detection_rules: string[]
 }
 
-export interface ScenarioDetection {
+export interface ScenarioDetection extends MitreFields {
   rule_id: string
   rule_name: string
   severity: Severity
@@ -270,4 +285,197 @@ export interface ScenarioCommitResponse {
 export interface ScenarioResetResponse {
   scenario_id: string
   events_removed: number
+}
+
+/* ------------------------------------------------------------------ */
+/* Accounts, tenancy, connectors, playbooks, and alerts               */
+/* ------------------------------------------------------------------ */
+
+export interface AuthStatus {
+  auth_required: boolean
+  signup_enabled: boolean
+  local_mode: boolean
+  app_version: string
+}
+
+export type UserRole = 'admin' | 'analyst' | 'viewer'
+
+export interface User {
+  id: number
+  email: string
+  name: string
+  role: UserRole
+  is_active: boolean
+  tenant_id: string
+  created_at: string
+  last_login_at: string | null
+}
+
+export interface Tenant {
+  id: string
+  name: string
+  slug: string
+  plan: string
+}
+
+export interface MeResponse {
+  auth_required: boolean
+  user: User
+  tenant: Tenant
+}
+
+export interface TokenResponse {
+  access_token: string
+  token_type: string
+  user: User
+  tenant: Tenant
+}
+
+export interface ApiKeyRecord {
+  id: number
+  name: string
+  prefix: string
+  role: UserRole
+  is_active: boolean
+  created_by: string
+  created_at: string
+  last_used_at: string | null
+  revoked_at: string | null
+}
+
+export interface ApiKeyCreated {
+  api_key: string
+  record: ApiKeyRecord
+}
+
+export interface ConnectorInfo {
+  id: number
+  name: string
+  source_type: string
+  config: Record<string, unknown>
+  enabled: boolean
+  sync_interval_seconds: number
+  token_prefix: string | null
+  last_sync_at: string | null
+  last_status: string
+  last_error: string | null
+  last_event_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ConnectorTypeInfo {
+  label: string
+  mode: 'pull' | 'push' | string
+  description: string
+  config_fields: string[]
+  secret_fields: string[]
+}
+
+export interface ConnectorCreateResponse {
+  connector: ConnectorInfo
+  ingest_token?: string
+  ingest_url?: string
+}
+
+export interface ConnectorSyncResult {
+  connector_id: number
+  source_type: string
+  accepted: number
+  rejected: number
+  duplicates: number
+  total_rows: number
+  events_analyzed?: number
+  error: string | null
+  status: string
+}
+
+export interface PlaybookActionDefinition {
+  type: string
+  params: Record<string, unknown>
+}
+
+export interface Playbook {
+  id: number
+  name: string
+  description: string
+  rule_ids: string[]
+  min_severity: Severity
+  actions: PlaybookActionDefinition[]
+  requires_approval: boolean
+  enabled: boolean
+  is_starter: boolean
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ActionTypeInfo {
+  label: string
+  description: string
+  high_impact: boolean
+}
+
+export type ResponseActionStatus =
+  | 'pending_approval'
+  | 'approved'
+  | 'executed'
+  | 'simulated'
+  | 'failed'
+  | 'rejected'
+
+export interface ResponseAction {
+  id: number
+  playbook_id: number | null
+  playbook_name: string
+  incident_id: string
+  action_type: string
+  target: string | null
+  parameters: Record<string, unknown>
+  status: ResponseActionStatus
+  requested_by: string
+  approved_by: string | null
+  rejected_by: string | null
+  result: Record<string, unknown> | null
+  error: string | null
+  created_at: string
+  approved_at: string | null
+  executed_at: string | null
+}
+
+export interface NotificationChannelInfo {
+  id: number
+  name: string
+  channel_type: string
+  config: Record<string, unknown>
+  enabled: boolean
+  min_severity: Severity
+  created_at: string
+  updated_at: string
+}
+
+export interface NotificationChannelTypeInfo {
+  label: string
+  fields: string[]
+}
+
+export interface NotificationDelivery {
+  id: number
+  channel_id: number | null
+  channel_name: string
+  channel_type: string
+  incident_id: string | null
+  subject: string
+  status: string
+  detail: string | null
+  created_at: string
+}
+
+export interface AuditEntry {
+  id: number
+  actor: string
+  action: string
+  target: string | null
+  detail: Record<string, unknown> | null
+  created_at: string
 }

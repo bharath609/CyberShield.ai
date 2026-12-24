@@ -8,6 +8,7 @@ import type {
   ScenarioOutcome,
   ScenarioRun,
 } from '../api/types'
+import { frameworkLabel, MitreBadges } from '../components/MitreBadges'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { EmptyState, ErrorNotice, Loading } from '../components/State'
 import { eventTypeTone, humanize } from '../lib/format'
@@ -607,7 +608,8 @@ export function ScenarioLab() {
                           </span>
                         </div>
                         <p className="muted tiny">
-                          {stage.tactic} · <span className="mono">{stage.technique}</span>
+                          {frameworkLabel(stage.framework)} · {stage.tactic} ·{' '}
+                          <span className="mono">{stage.technique}</span>
                         </p>
                         <p className="muted tiny">{stage.intent}</p>
                         <div className="chip-row">
@@ -729,6 +731,11 @@ function DetectionCard({ detection, run }: { detection: ScenarioDetection; run: 
           <span className="muted tiny mono">{detection.incident_id}</span>
         ) : null}
       </div>
+      <MitreBadges
+        framework={detection.mitre_framework}
+        tactics={detection.mitre_tactics}
+        techniques={detection.mitre_techniques}
+      />
     </article>
   )
 }

@@ -32,6 +32,8 @@ from app.rules.base import (
     RULE_INVESTIGATION_CHECKS,
     RULE_TITLES,
     SEVERITY_ORDER,
+    mitre_for_rule,
+    mitre_for_rules,
 )
 from app.schemas.ai import AIExplainResponse, AIExplanation, AIStatus
 from app.schemas.common import (
@@ -52,8 +54,10 @@ from app.schemas.scenario import (
     ScenarioRun,
 )
 from app.services.ai import generate_explanation
+from app.services.auth import AuthContext, get_auth_context, require_role
 from app.services.detection import run_detection
-from app.services.normalization import RowValidationError, normalize_record
+from app.services.ingestion import ingest_rows
+from app.services.playbooks import evaluate_playbooks
 from app.services.scenarios import (
     event_id_prefix,
     get_scenario,
@@ -74,60 +78,17 @@ MAX_INCIDENT_EVIDENCE = 25
 # ----------------------------------------------------------------------
 
 
-def _ingest_rows(db: Session, rows: list[dict[str, Any]], settings: Any, *, start_row: int = 2) -> IngestResult:
-    """Validate and persist raw rows, reporting row-level errors.
-
-    Existing ``event_id`` values are counted as duplicates instead of raising a
-    database constraint error, which makes repeated demo loads safe.
-    """
-    accepted = rejected = duplicates = 0
-    errors: list[RowError] = []
-    existing_ids = set(db.execute(select(SecurityEvent.event_id)).scalars().all())
-
-    for offset, raw in enumerate(rows):
-        row_number = start_row + offset
-        if not isinstance(raw, dict):
-            rejected += 1
-            errors.append(RowError(row=row_number, field=None, message="row must be an object"))
-            continue
-        try:
-            normalized = normalize_record(raw, row_number, settings)
-        except RowValidationError as exc:
-            rejected += 1
-            errors.extend(exc.errors)
-            continue
-        except Exception as exc:  # noqa: BLE001 - defensive boundary around untrusted input
-            rejected += 1
-            errors.append(RowError(row=row_number, field=None, message=str(exc)))
-            continue
-
-        if normalized.event_id in existing_ids:
-            duplicates += 1
-            continue
-
-        db.add(
-            SecurityEvent(
-                event_id=normalized.event_id,
-                timestamp=normalized.timestamp,
-                event_type=normalized.event_type,
-                username=normalized.username,
-                source_ip=normalized.source_ip,
-                hostname=normalized.hostname,
-                resource=normalized.resource,
-                status=normalized.status,
-                event_metadata=normalized.metadata,
-            )
-        )
-        existing_ids.add(normalized.event_id)
-        accepted += 1
-
-    db.commit()
-    return IngestResult(
-        accepted=accepted,
-        rejected=rejected,
-        duplicates=duplicates,
-        total_rows=len(rows),
-        errors=errors,
+def _ingest_rows(
+    db: Session,
+    rows: list[dict[str, Any]],
+    settings: Any,
+    *,
+    start_row: int = 2,
+    tenant_id: str = "default",
+) -> IngestResult:
+    """Validate and persist raw rows for one tenant (shared connector path)."""
+    return ingest_rows(
+        db, rows, settings, tenant_id=tenant_id, start_row=start_row
     )
 
 
@@ -163,7 +124,10 @@ def _parse_upload(filename: str, content_type: str, text: str) -> list[dict[str,
     response_model=DemoLoadResponse,
     summary="Load the bundled synthetic dataset and run detection",
 )
-async def demo_load(db: Session = Depends(get_db)) -> Any:
+async def demo_load(
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
+    db: Session = Depends(get_db),
+) -> Any:
     settings = get_settings()
     dataset = Path(settings.demo_data_path)
     if not dataset.exists():
@@ -178,8 +142,9 @@ async def demo_load(db: Session = Depends(get_db)) -> Any:
             detail=f"dataset exceeds the {settings.upload_max_rows}-row ingestion limit",
         )
 
-    ingestion = _ingest_rows(db, rows, settings, start_row=2)
-    detection = run_detection(db, settings)
+    ingestion = _ingest_rows(db, rows, settings, start_row=2, tenant_id=ctx.tenant_id)
+    detection = run_detection(db, settings, tenant_id=ctx.tenant_id)
+    evaluate_playbooks(db, settings, ctx.tenant_id)
     return DemoLoadResponse(dataset=dataset.name, ingestion=ingestion, detection=detection)
 
 
@@ -213,7 +178,11 @@ async def scenarios() -> Any:
     response_model=ScenarioRun,
     summary="Replay a scenario through the deterministic rule engine",
 )
-async def scenario_run(scenario_id: str, db: Session = Depends(get_db)) -> Any:
+async def scenario_run(
+    scenario_id: str,
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
+    db: Session = Depends(get_db),
+) -> Any:
     """Replay a scenario in the sandbox (no data is written).
 
     The response includes every event, the findings the real engine produces,
@@ -222,12 +191,15 @@ async def scenario_run(scenario_id: str, db: Session = Depends(get_db)) -> Any:
     to live incidents.
     """
     _scenario_or_404(scenario_id)
-    result = run_scenario(scenario_id, get_settings())
+    result = run_scenario(scenario_id, get_settings(), tenant_id=ctx.tenant_id)
 
     prefix = f"{event_id_prefix(scenario_id)}%"
     committed_count = (
         db.execute(
-            select(func.count(SecurityEvent.id)).where(SecurityEvent.event_id.like(prefix))
+            select(func.count(SecurityEvent.id)).where(
+                SecurityEvent.tenant_id == ctx.tenant_id,
+                SecurityEvent.event_id.like(prefix),
+            )
         ).scalar()
         or 0
     )
@@ -238,7 +210,10 @@ async def scenario_run(scenario_id: str, db: Session = Depends(get_db)) -> Any:
         incident_ids = [incident.incident_id for incident in result.incidents]
         present = set(
             db.execute(
-                select(Incident.incident_id).where(Incident.incident_id.in_(incident_ids))
+                select(Incident.incident_id).where(
+                    Incident.incident_id.in_(incident_ids),
+                    Incident.tenant_id == ctx.tenant_id,
+                )
             )
             .scalars()
             .all()
@@ -254,7 +229,11 @@ async def scenario_run(scenario_id: str, db: Session = Depends(get_db)) -> Any:
     response_model=ScenarioCommitResponse,
     summary="Send a scenario into the live console and run detection",
 )
-async def commit_scenario(scenario_id: str, db: Session = Depends(get_db)) -> Any:
+async def commit_scenario(
+    scenario_id: str,
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
+    db: Session = Depends(get_db),
+) -> Any:
     """Persist the scenario's events, then correlate them like real telemetry.
 
     Event IDs are stable (``scn-<scenario>-NNN``), so repeating the call is safe
@@ -266,7 +245,8 @@ async def commit_scenario(scenario_id: str, db: Session = Depends(get_db)) -> An
     existing = set(
         db.execute(
             select(SecurityEvent.event_id).where(
-                SecurityEvent.event_id.like(f"{event_id_prefix(scenario_id)}%")
+                SecurityEvent.tenant_id == ctx.tenant_id,
+                SecurityEvent.event_id.like(f"{event_id_prefix(scenario_id)}%"),
             )
         )
         .scalars()
@@ -277,20 +257,25 @@ async def commit_scenario(scenario_id: str, db: Session = Depends(get_db)) -> An
     for event in events:
         if event.event_id in existing:
             continue
+        event.tenant_id = ctx.tenant_id
         db.add(event)
         added += 1
     db.commit()
 
     settings = get_settings()
-    run_detection(db, settings)
+    run_detection(db, settings, tenant_id=ctx.tenant_id)
 
-    replay = run_scenario(scenario_id, settings)
+    replay = run_scenario(scenario_id, settings, tenant_id=ctx.tenant_id)
     incident_ids = [incident.incident_id for incident in replay.incidents]
+    evaluate_playbooks(db, settings, ctx.tenant_id, incident_ids=incident_ids or None)
     live_ids: list[str] = []
     if incident_ids:
         live_ids = sorted(
             db.execute(
-                select(Incident.incident_id).where(Incident.incident_id.in_(incident_ids))
+                select(Incident.incident_id).where(
+                    Incident.incident_id.in_(incident_ids),
+                    Incident.tenant_id == ctx.tenant_id,
+                )
             )
             .scalars()
             .all()
@@ -309,7 +294,11 @@ async def commit_scenario(scenario_id: str, db: Session = Depends(get_db)) -> An
     response_model=ScenarioResetResponse,
     summary="Remove a committed scenario and clean up its findings",
 )
-async def reset_scenario(scenario_id: str, db: Session = Depends(get_db)) -> Any:
+async def reset_scenario(
+    scenario_id: str,
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
+    db: Session = Depends(get_db),
+) -> Any:
     """Delete the scenario's events and re-run detection.
 
     Detection automatically removes findings and incidents that no longer have
@@ -319,13 +308,16 @@ async def reset_scenario(scenario_id: str, db: Session = Depends(get_db)) -> Any
 
     result = db.execute(
         delete(SecurityEvent).where(
-            SecurityEvent.event_id.like(f"{event_id_prefix(scenario_id)}%")
+            SecurityEvent.tenant_id == ctx.tenant_id,
+            SecurityEvent.event_id.like(f"{event_id_prefix(scenario_id)}%"),
         )
     )
     removed = max(0, int(result.rowcount or 0))
     db.commit()
 
-    run_detection(db, get_settings())
+    settings = get_settings()
+    run_detection(db, settings, tenant_id=ctx.tenant_id)
+    evaluate_playbooks(db, settings, ctx.tenant_id)
     return ScenarioResetResponse(scenario_id=scenario_id, events_removed=removed)
 
 
@@ -336,6 +328,7 @@ async def reset_scenario(scenario_id: str, db: Session = Depends(get_db)) -> Any
 
 @router.get("/events", response_model=list[SecurityEventOut], summary="List/filter security events")
 async def list_events(
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
     db: Session = Depends(get_db),
     username: str | None = Query(default=None, description="Filter by username"),
     event_type: str | None = Query(default=None, description="Filter by event type"),
@@ -345,7 +338,7 @@ async def list_events(
     limit: int = Query(default=100, ge=1, le=5000),
     offset: int = Query(default=0, ge=0),
 ) -> Any:
-    stmt = select(SecurityEvent)
+    stmt = select(SecurityEvent).where(SecurityEvent.tenant_id == ctx.tenant_id)
     if username:
         stmt = stmt.where(SecurityEvent.username.ilike(f"%{username}%"))
     if event_type:
@@ -367,6 +360,7 @@ async def list_events(
 )
 async def ingest_events(
     payload: Any = Body(..., description="An event object or a list of event objects"),
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
     db: Session = Depends(get_db),
 ) -> Any:
     """Ingest one event object or a list of event objects.
@@ -400,8 +394,9 @@ async def ingest_events(
             detail="every item in the payload must be an event object",
         )
 
-    ingestion = _ingest_rows(db, rows, settings, start_row=1)
-    run_detection(db, settings)
+    ingestion = _ingest_rows(db, rows, settings, start_row=1, tenant_id=ctx.tenant_id)
+    run_detection(db, settings, tenant_id=ctx.tenant_id)
+    evaluate_playbooks(db, settings, ctx.tenant_id)
     return ingestion
 
 
@@ -412,6 +407,7 @@ async def ingest_events(
 )
 async def upload_events(
     file: UploadFile = File(..., description="CSV or JSON event file"),
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
     db: Session = Depends(get_db),
 ) -> Any:
     settings = get_settings()
@@ -438,8 +434,9 @@ async def upload_events(
         )
 
     start_row = 1 if (file.filename or "").lower().endswith(".json") else 2
-    ingestion = _ingest_rows(db, rows, settings, start_row=start_row)
-    run_detection(db, settings)
+    ingestion = _ingest_rows(db, rows, settings, start_row=start_row, tenant_id=ctx.tenant_id)
+    run_detection(db, settings, tenant_id=ctx.tenant_id)
+    evaluate_playbooks(db, settings, ctx.tenant_id)
     return ingestion
 
 
@@ -450,6 +447,7 @@ async def upload_events(
 
 @router.get("/metrics/summary", response_model=MetricsSummary, summary="Dashboard metrics summary")
 async def metrics_summary(
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
     db: Session = Depends(get_db),
     start: datetime | None = Query(default=None, description="Start of time range (UTC)"),
     end: datetime | None = Query(default=None, description="End of time range (UTC)"),
@@ -457,25 +455,53 @@ async def metrics_summary(
     settings = get_settings()
     now = datetime.now(timezone.utc)
     end = end or now
-    start = start or now - timedelta(days=30)
+    tenant_id = ctx.tenant_id
+    if start is None:
+        # With no explicit range, summarize everything on record for this
+        # tenant. This keeps the API and bundled synthetic dataset useful long
+        # after ingestion.
+        earliest = db.execute(
+            select(func.min(SecurityEvent.timestamp)).where(
+                SecurityEvent.tenant_id == tenant_id
+            )
+        ).scalar()
+        start = (
+            earliest.replace(tzinfo=timezone.utc)
+            if earliest is not None
+            else now - timedelta(days=30)
+        )
 
-    total_events = db.execute(select(func.count(SecurityEvent.id))).scalar() or 0
+    total_events = (
+        db.execute(
+            select(func.count(SecurityEvent.id)).where(SecurityEvent.tenant_id == tenant_id)
+        ).scalar()
+        or 0
+    )
     events_in_range = (
         db.execute(
             select(func.count(SecurityEvent.id)).where(
-                SecurityEvent.timestamp >= start, SecurityEvent.timestamp <= end
+                SecurityEvent.tenant_id == tenant_id,
+                SecurityEvent.timestamp >= start,
+                SecurityEvent.timestamp <= end,
             )
         ).scalar()
         or 0
     )
 
-    incident_filter = (Incident.first_seen <= end, Incident.last_seen >= start)
+    incident_filter = (
+        Incident.tenant_id == tenant_id,
+        Incident.first_seen <= end,
+        Incident.last_seen >= start,
+    )
     incidents_in_range = (
         db.execute(select(func.count(Incident.id)).where(*incident_filter)).scalar() or 0
     )
     open_incidents = (
         db.execute(
-            select(func.count(Incident.id)).where(Incident.status == IncidentStatus.new.value)
+            select(func.count(Incident.id)).where(
+                Incident.tenant_id == tenant_id,
+                Incident.status == IncidentStatus.new.value,
+            )
         ).scalar()
         or 0
     )
@@ -494,14 +520,22 @@ async def metrics_summary(
     ).all()
     event_type_rows = db.execute(
         select(SecurityEvent.event_type, func.count(SecurityEvent.id))
-        .where(SecurityEvent.timestamp >= start, SecurityEvent.timestamp <= end)
+        .where(
+            SecurityEvent.tenant_id == tenant_id,
+            SecurityEvent.timestamp >= start,
+            SecurityEvent.timestamp <= end,
+        )
         .group_by(SecurityEvent.event_type)
     ).all()
 
     day_bucket = func.strftime("%Y-%m-%d", SecurityEvent.timestamp)
     trend_rows = db.execute(
         select(day_bucket, func.count(SecurityEvent.id))
-        .where(SecurityEvent.timestamp >= start, SecurityEvent.timestamp <= end)
+        .where(
+            SecurityEvent.tenant_id == tenant_id,
+            SecurityEvent.timestamp >= start,
+            SecurityEvent.timestamp <= end,
+        )
         .group_by(day_bucket)
         .order_by(day_bucket)
     ).all()
@@ -515,13 +549,21 @@ async def metrics_summary(
 
     ip_rows = db.execute(
         select(SecurityEvent.source_ip, func.count(SecurityEvent.id))
-        .where(SecurityEvent.timestamp >= start, SecurityEvent.timestamp <= end)
+        .where(
+            SecurityEvent.tenant_id == tenant_id,
+            SecurityEvent.timestamp >= start,
+            SecurityEvent.timestamp <= end,
+        )
         .group_by(SecurityEvent.source_ip)
         .order_by(func.count(SecurityEvent.id).desc())
         .limit(10)
     ).all()
 
-    last_ingested_at = db.execute(select(func.max(SecurityEvent.created_at))).scalar()
+    last_ingested_at = db.execute(
+        select(func.max(SecurityEvent.created_at)).where(
+            SecurityEvent.tenant_id == tenant_id
+        )
+    ).scalar()
 
     return MetricsSummary(
         range_start=start,
@@ -557,6 +599,7 @@ async def metrics_summary(
 
 @router.get("/incidents", response_model=list[IncidentOut], summary="List incidents with basic filters")
 async def list_incidents(
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
     db: Session = Depends(get_db),
     severity: str | None = Query(default=None, description="Filter by severity"),
     status: str | None = Query(default=None, description="Filter by status"),
@@ -565,7 +608,9 @@ async def list_incidents(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> Any:
-    stmt = select(Incident).options(selectinload(Incident.event_types))
+    stmt = select(Incident).options(selectinload(Incident.event_types)).where(
+        Incident.tenant_id == ctx.tenant_id
+    )
     if severity:
         stmt = stmt.where(Incident.severity == severity)
     if status:
@@ -578,10 +623,10 @@ async def list_incidents(
     return list(db.execute(stmt).scalars().all())
 
 
-def _load_incident(db: Session, incident_id: str) -> Incident:
+def _load_incident(db: Session, incident_id: str, tenant_id: str = "default") -> Incident:
     stmt = (
         select(Incident)
-        .where(Incident.incident_id == incident_id)
+        .where(Incident.incident_id == incident_id, Incident.tenant_id == tenant_id)
         .options(
             selectinload(Incident.event_types),
             selectinload(Incident.notes),
@@ -595,7 +640,10 @@ def _load_incident(db: Session, incident_id: str) -> Incident:
 
 
 def _collect_evidence(
-    db: Session, findings: list[Finding], limit: int
+    db: Session,
+    findings: list[Finding],
+    limit: int,
+    tenant_id: str = "default",
 ) -> tuple[list[str], list[SecurityEventOut], bool]:
     """Return deduplicated evidence IDs, the loaded events, and a truncation flag."""
     evidence_ids: list[str] = []
@@ -610,7 +658,10 @@ def _collect_evidence(
         rows = (
             db.execute(
                 select(SecurityEvent)
-                .where(SecurityEvent.event_id.in_(selected_ids))
+                .where(
+                    SecurityEvent.event_id.in_(selected_ids),
+                    SecurityEvent.tenant_id == tenant_id,
+                )
                 .order_by(SecurityEvent.timestamp.asc())
             )
             .scalars()
@@ -695,14 +746,11 @@ def _deterministic_explanation(
     )
 
 
-@router.get("/incidents/{incident_id}", response_model=IncidentDetail, summary="Incident detail")
-async def incident_detail(incident_id: str, db: Session = Depends(get_db)) -> Any:
-    incident = _load_incident(db, incident_id)
-
+def _build_incident_detail(db: Session, incident: Incident) -> IncidentDetail:
     findings = list(
         db.execute(
             select(Finding)
-            .where(Finding.incident_id == incident_id)
+            .where(Finding.incident_id == incident.incident_id)
             .order_by(Finding.window_start.desc(), Finding.id.desc())
         )
         .scalars()
@@ -710,7 +758,7 @@ async def incident_detail(incident_id: str, db: Session = Depends(get_db)) -> An
     )
 
     evidence_ids, evidence_events, truncated = _collect_evidence(
-        db, findings, MAX_INCIDENT_EVIDENCE
+        db, findings, MAX_INCIDENT_EVIDENCE, incident.tenant_id
     )
 
     explanation = _stored_ai_explanation(incident) or _deterministic_explanation(
@@ -745,13 +793,24 @@ async def incident_detail(incident_id: str, db: Session = Depends(get_db)) -> An
     )
 
 
+@router.get("/incidents/{incident_id}", response_model=IncidentDetail, summary="Incident detail")
+async def incident_detail(
+    incident_id: str,
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
+    db: Session = Depends(get_db),
+) -> Any:
+    incident = _load_incident(db, incident_id, ctx.tenant_id)
+    return _build_incident_detail(db, incident)
+
+
 @router.patch("/incidents/{incident_id}", response_model=IncidentDetail, summary="Update incident status/notes")
 async def update_incident(
     incident_id: str,
     update: IncidentUpdate = Body(...),
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
     db: Session = Depends(get_db),
 ) -> Any:
-    incident = _load_incident(db, incident_id)
+    incident = _load_incident(db, incident_id, ctx.tenant_id)
 
     if update.status is not None:
         incident.status = update.status.value
@@ -759,21 +818,27 @@ async def update_incident(
         db.add(
             IncidentNote(
                 incident_id=incident.incident_id,
-                author=update.author or "analyst",
+                author=update.author or ctx.name,
                 note=update.note,
+                tenant_id=ctx.tenant_id,
             )
         )
 
     db.add(incident)
     db.commit()
-    # Drop cached relationship state so the response includes the new note.
+    # Reload with fresh relationships so the response includes the new note.
     db.expire_all()
-    return await incident_detail(incident_id, db)
+    incident = _load_incident(db, incident_id, ctx.tenant_id)
+    return _build_incident_detail(db, incident)
 
 
 @router.get("/incidents/{incident_id}/export", summary="Export sanitized incident report")
-async def export_incident(incident_id: str, db: Session = Depends(get_db)) -> Any:
-    incident = _load_incident(db, incident_id)
+async def export_incident(
+    incident_id: str,
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
+    db: Session = Depends(get_db),
+) -> Any:
+    incident = _load_incident(db, incident_id, ctx.tenant_id)
     findings = list(
         db.execute(select(Finding).where(Finding.incident_id == incident_id)).scalars().all()
     )
@@ -789,6 +854,7 @@ async def export_incident(incident_id: str, db: Session = Depends(get_db)) -> An
         "rule_ids": incident.rule_ids or [],
         "finding_count": incident.finding_count,
         "risk_score": incident.risk_score,
+        "mitre": mitre_for_rules(incident.rule_ids or []),
         "created_at": incident.created_at.isoformat() if incident.created_at else None,
         "updated_at": incident.updated_at.isoformat() if incident.updated_at else None,
         "findings": [
@@ -820,7 +886,11 @@ async def export_incident(incident_id: str, db: Session = Depends(get_db)) -> An
     response_model=AIExplainResponse,
     summary="Generate an incident explanation (AI optional)",
 )
-async def explain_incident(incident_id: str, db: Session = Depends(get_db)) -> Any:
+async def explain_incident(
+    incident_id: str,
+    ctx: AuthContext = Depends(require_role("admin", "analyst")),
+    db: Session = Depends(get_db),
+) -> Any:
     """Run the optional AI layer, persisting a successful result.
 
     When AI is disabled, unconfigured, rate-limited, or returns invalid output,
@@ -828,12 +898,12 @@ async def explain_incident(incident_id: str, db: Session = Depends(get_db)) -> A
     fails because of a provider problem.
     """
     settings = get_settings()
-    incident = _load_incident(db, incident_id)
+    incident = _load_incident(db, incident_id, ctx.tenant_id)
     findings = list(
         db.execute(select(Finding).where(Finding.incident_id == incident_id)).scalars().all()
     )
     evidence_ids, evidence_events, truncated = _collect_evidence(
-        db, findings, MAX_INCIDENT_EVIDENCE
+        db, findings, MAX_INCIDENT_EVIDENCE, ctx.tenant_id
     )
 
     if not settings.ai_is_configured:
@@ -890,6 +960,7 @@ async def explain_incident(incident_id: str, db: Session = Depends(get_db)) -> A
 
 @router.get("/findings", response_model=list[FindingOut], summary="List findings")
 async def list_findings(
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
     db: Session = Depends(get_db),
     rule_id: str | None = Query(default=None, description="Filter by rule id"),
     severity: str | None = Query(default=None, description="Filter by severity"),
@@ -897,7 +968,7 @@ async def list_findings(
     limit: int = Query(default=200, ge=1, le=2000),
     offset: int = Query(default=0, ge=0),
 ) -> Any:
-    stmt = select(Finding)
+    stmt = select(Finding).where(Finding.tenant_id == ctx.tenant_id)
     if rule_id:
         stmt = stmt.where(Finding.rule_id == rule_id)
     if severity:
@@ -909,20 +980,27 @@ async def list_findings(
 
 
 @router.get("/rules", summary="List detection rules")
-async def list_rules() -> Any:
+async def list_rules(
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
+) -> Any:
     return [
         {
             "rule_id": rule_id,
             "title": RULE_TITLES[rule_id],
             "event_types": list(RULE_EVENT_TYPES[rule_id]),
             "investigation_checks": RULE_INVESTIGATION_CHECKS.get(rule_id, []),
+            "framework": mitre_for_rule(rule_id)["framework"],
+            "tactics": mitre_for_rule(rule_id)["tactics"],
+            "techniques": mitre_for_rule(rule_id)["techniques"],
         }
         for rule_id in RULE_TITLES
     ]
 
 
 @router.get("/ai/status", response_model=AIStatus, summary="Report optional AI configuration")
-async def ai_status() -> Any:
+async def ai_status(
+    ctx: AuthContext = Depends(require_role("admin", "analyst", "viewer")),
+) -> Any:
     settings = get_settings()
     configured = settings.ai_is_configured
     preset = settings.ai_preset

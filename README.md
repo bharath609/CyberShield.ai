@@ -15,9 +15,19 @@ triage them in a React analyst UI.
 - **Defensive only.** The project covers detection, correlation, triage notes,
   and reporting. It contains no exploitation, credential theft, evasion,
   persistence, or destructive response logic.
-- **Scenario Lab.** Four built-in synthetic intrusions replay event-by-event
+- **Scenario Lab.** Five built-in synthetic intrusions replay event-by-event
   through the real rule engine, with a coverage and blind-spot scorecard that
   shows what the rules *cannot* see. Nothing is scripted; the replay is computed.
+- **AI-era rule pack.** Detects MFA fatigue (push bombing), impossible travel,
+  bulk sensitive collection, prompt injection against an AI agent, and AI-agent
+  tool misuse — mapped to MITRE ATT&CK and MITRE ATLAS.
+- **Customer-ready productization.** Live log connectors (Microsoft 365/Entra
+  ID, AWS CloudTrail, Google Workspace, Windows/Sysmon drop folder, generic
+  webhook), multi-tenant accounts with admin/analyst/viewer roles and API keys,
+  approval-gated response playbooks (dry-run by default), email/Slack/Teams/
+  webhook alerts with a delivery log, and a single-container Docker deployment.
+  Local/desktop mode keeps authentication off by default; hosted mode enables
+  it.
 
 ## Download
 
@@ -69,21 +79,36 @@ AI guardrails, technology stack, validation, and limitations is available in
 ```
 backend/
   app/
-    api/routes.py           HTTP endpoints (ingest, metrics, incidents, rules)
+    api/routes.py           core ingest, metrics, incidents, rules, scenarios
+    api/auth_routes.py      registration, login, users, API keys, audit log
+    api/connector_routes.py live connector CRUD, sync-now, webhook ingest
+    api/playbook_routes.py  playbooks, approval workflow, response actions
+    api/notification_routes.py alert channels, test send, delivery log
     core/config.py          typed settings and detection thresholds
     db/                     SQLAlchemy engine, session, schema bootstrap
-    models/                 ORM tables
+    models/                 ORM tables (events, findings, incidents,
+                            tenants/users/API keys, connectors, playbooks,
+                            notification channels/deliveries, audit log)
     rules/base.py           rule metadata and finding helpers
     schemas/                Pydantic response models
     services/detection.py   deterministic rule evaluation + correlation
     services/normalization.py  row validation and normalization
+    services/auth.py        PBKDF2 passwords, HMAC tokens, roles, API keys
+    services/connectors.py  vendor mappers, pullers, webhook push sync
+    services/playbooks.py   starter playbooks, approvals, safe execution
+    services/notifications.py email/Slack/Teams/webhook senders + logging
     services/scenarios.py   built-in attack replays and coverage scorecard
     services/ai.py          optional OpenAI-compatible explanation layer
 frontend/                   React + TypeScript + Vite analyst console
   src/pages/ScenarioLab.tsx attack replay theater and coverage scorecard
+  src/pages/Admin.tsx       users, API keys, connectors, playbooks, alerts
+  src/pages/Login.tsx       sign-in / workspace registration
 data/
-  synthetic_events.csv      demo dataset that exercises all five rules
+  synthetic_events.csv      demo dataset that exercises the rules
   sample_upload.csv         small upload example, including invalid rows
+deploy/README.md            hosted multi-tenant deployment guide
+Dockerfile                  single-container build (API + compiled UI)
+docker-compose.yml          hosted setup with auth enabled and safe defaults
 desktop.py                  desktop launcher (API + UI in one process)
 build_app.ps1               one-command Windows packaging script
 CyberShieldAI.spec          PyInstaller build definition
@@ -124,7 +149,9 @@ Interactive API docs are at http://127.0.0.1:8000/docs.
 
 The database defaults to `data/cybershield.db` and is created on first run.
 Copy `.env.example` to `.env` only if you want to change thresholds, paths, or
-enable the optional AI explainer.
+enable the optional AI explainer. Local mode leaves `AUTH_ENABLED=false` so the
+console opens directly as a local admin; hosted deployments turn authentication
+on (see [Hosted deployment](#hosted-deployment-docker)).
 
 ## Desktop application (Windows)
 
@@ -178,20 +205,54 @@ certificate and is intentionally out of scope for a zero-budget project.
 
 ## Detection rules
 
-| Rule | Signal |
-| --- | --- |
-| `AUTH-001` | Repeated failed logins for one account from one source |
-| `AUTH-002` | One source targeting many distinct accounts |
-| `AUTH-003` | Successful login shortly after a failed-login burst |
-| `ACCESS-001` | Privilege change outside the maintenance window |
-| `ACCESS-002` | Sensitive resource access outside the account allowlist |
+| Rule | Signal | MITRE |
+| --- | --- | --- |
+| `AUTH-001` | Repeated failed logins for one account from one source | ATT&CK T1110.001 |
+| `AUTH-002` | One source targeting many distinct accounts | ATT&CK T1110.003 |
+| `AUTH-003` | Successful login shortly after a failed-login burst | ATT&CK T1078 |
+| `AUTH-004` | MFA fatigue: denied push prompts, optionally followed by an approval | ATT&CK T1621 |
+| `AUTH-005` | Impossible travel: same account signs in from two countries quickly | ATT&CK T1078 |
+| `ACCESS-001` | Privilege change outside the maintenance window | ATT&CK T1098 |
+| `ACCESS-002` | Sensitive resource access outside the account allowlist | ATT&CK T1005 |
+| `ACCESS-003` | Bulk sensitive resource collection in a short window, even if allowlisted | ATT&CK T1213 |
+| `AI-001` | Repeated flagged prompt-injection attempts against an AI agent | ATLAS AML.T0051 |
+| `AI-002` | AI agent tool call reaching a sensitive resource outside the allowlist | ATLAS AML.T0053 |
 
 Findings are idempotent: detection uses the event window start as the finding
 key, so re-running analysis over the same data does not duplicate findings.
 
+### AI-era telemetry
+
+New canonical event types are accepted alongside the original five:
+`mfa_denied`, `mfa_approved`, `ai_prompt`, and `ai_tool_call` (with common
+aliases such as `mfa_failed`, `tool_call`, and `prompt`). Impossible travel
+reads `geo_country` (or `country`) from event `metadata`; MFA fatigue pairs
+denied and approved prompts for the same account and source; prompt injection
+fires when an `ai_prompt` event carries a flagged status (`blocked`, `flagged`,
+`denied`, `injection_detected`, `injection_suspected`).
+
+Uploads also accept common SIEM / cloud-audit column names: `time` or
+`@timestamp` for timestamp, `action` or `activity` for event type, `user` or
+`actor` for username, `src_ip` or `ipAddress` for source IP, `host` or `device`
+for hostname, and `target` or `object` for resource. Canonical column names
+always take precedence, and the usual validation rules still apply.
+
+Upload [`data/sample_ai_era_events.csv`](data/sample_ai_era_events.csv) from the
+Events page to trigger all five AI-era rules plus a benign allowlisted control
+in one go.
+
+### MITRE ATT&CK and ATLAS mapping
+
+Every rule, finding, incident, and Scenario Lab detection carries its framework
+mapping (`mitre_framework`, `mitre_tactics`, `mitre_techniques`). Classic
+identity and access rules map to MITRE ATT&CK Enterprise; the two AI-agent
+rules map to MITRE ATLAS. Incidents that combine both are labelled
+`ATT&CK + ATLAS`. The `/api/v1/rules` catalogue exposes the same mapping, and
+incident JSON exports include a combined `mitre` block.
+
 ## Scenario Lab (attack replay)
 
-The Scenario Lab is the project's differentiator: four built-in synthetic
+The Scenario Lab is the project's differentiator: five built-in synthetic
 intrusions are replayed through the **real** detection engine, event by event,
 in the browser.
 
@@ -217,6 +278,7 @@ in the browser.
 | Insider data grab | valid account reads three sensitive shares; non-sensitive staging is invisible | 1 / 3 stages |
 | Privilege escalation window | 22:26 grant is caught; the 03:12 grant hides in the maintenance window | 2 / 4 stages |
 | Low-and-slow reconnaissance | distributed attempts, maintenance-window grant, allowlisted external read | 0 / 3 stages — by design |
+| AI helpdesk hijack → MFA fatigue → bulk grab | prompt injection → agent tool misuse → MFA fatigue → impossible travel → bulk sensitive reads | 5 / 5 stages (2 ATLAS + 3 ATT&CK) |
 
 The scorecard also checks benign controls: allowlisted access and ordinary
 business-hours sign-ins must stay quiet. A non-zero false-positive count means a
@@ -243,6 +305,101 @@ threshold or allowlist is misconfigured.
 | `GET` | `/api/v1/scenarios/{id}/run` | Deterministic replay and coverage scorecard |
 | `POST` | `/api/v1/scenarios/{id}/commit` | Persist a simulation and run detection |
 | `DELETE` | `/api/v1/scenarios/{id}/commit` | Remove a simulation and clean up |
+| `GET` | `/api/v1/auth/status` | Whether sign-in is required (local vs hosted) |
+| `POST` | `/api/v1/auth/register` | Create a tenant + first admin (hosted mode) |
+| `POST` | `/api/v1/auth/login` | Sign in and receive a bearer token |
+| `GET` | `/api/v1/auth/me` | Current user and tenant |
+| `GET/POST/PATCH` | `/api/v1/users`, `/api/v1/users/{id}` | Organization user management (admin) |
+| `GET/POST/DELETE` | `/api/v1/api-keys`, `/api/v1/api-keys/{id}` | Machine credentials (shown once) |
+| `GET/POST/PATCH/DELETE` | `/api/v1/connectors...` | Live connector management (admin) |
+| `POST` | `/api/v1/connectors/{id}/sync` | Pull events now |
+| `POST` | `/api/v1/connectors/webhook/{token}` | Push events from a forwarder |
+| `GET/POST/PATCH/DELETE` | `/api/v1/playbooks...` | Response playbooks |
+| `GET` | `/api/v1/response-actions` | Response action queue and trail |
+| `POST` | `/api/v1/response-actions/{id}/approve` | Approve and execute an action (admin) |
+| `POST` | `/api/v1/response-actions/{id}/reject` | Reject a pending action (admin) |
+| `POST` | `/api/v1/incidents/{id}/notify` | Send an incident alert now |
+| `GET/POST/PATCH/DELETE` | `/api/v1/notification-channels...` | Email/Slack/Teams/webhook channels |
+| `GET` | `/api/v1/notification-deliveries` | Alert delivery log |
+
+In local mode (`AUTH_ENABLED=false`) these endpoints remain open for the
+single-user console. With `AUTH_ENABLED=true`, every endpoint except the health
+checks and `/api/v1/auth/status|login|register` requires an
+`Authorization: Bearer <token>` or `X-API-Key: csk_...` header.
+
+## Productization features
+
+### Accounts, roles, and multi-tenancy
+
+Registration in hosted mode creates an isolated tenant (`organization`) and an
+`admin` user. Roles are enforced server-side: **admin** manages users, API
+keys, connectors, playbooks, alert channels, and approves containment actions;
+**analyst** ingests events, triages incidents, and runs playbooks; **viewer** is
+read-only. All events, findings, incidents, connectors, playbooks, response
+actions, channels, and deliveries are scoped by `tenant_id`, and operational
+IDs are tenant-scoped for non-default workspaces.
+
+Passwords use PBKDF2-HMAC-SHA256; access tokens are HMAC-SHA256 signed with
+`AUTH_SECRET` (stdlib only, no new dependency). API keys are stored as SHA-256
+hashes and displayed once. Administrative changes are written to an audit log.
+
+### Live log connectors
+
+Administration → Connectors configures:
+
+- **Microsoft Entra ID / Microsoft 365** sign-in logs via Microsoft Graph
+  (`azure_tenant_id`, `client_id`, `client_secret`).
+- **AWS CloudTrail** management events via `LookupEvents` with SigV4 signing
+  (`region`, `access_key_id`, `secret_access_key`, optional `session_token`).
+- **Google Workspace** Admin SDK audit activities (`client_id`,
+  `client_secret`, `refresh_token`, optional `applications`).
+- **Windows / Sysmon drop folder** reading local JSON/JSONL/CSV exports
+  (`directory`).
+- **Generic webhook / log forwarder** with a one-time per-connector ingest URL
+  (`POST /api/v1/connectors/webhook/<token>`) accepting canonical event JSON or
+  a list of events.
+
+Pull connectors fetch incrementally since the last successful sync. Set
+`CONNECTOR_SYNC_ENABLED=true` for the background scheduler or press **Sync now**.
+Connector records are mapped to canonical fields, sanitized, validated, and run
+through the same detection and playbook pipeline as uploads.
+
+### Approval-gated response playbooks
+
+Starter playbooks are seeded for every tenant: alert + report on high-severity
+incidents (auto-run), contain suspected compromised identity (disable account +
+revoke sessions), and contain malicious AI agent activity (block IP + report).
+Containment actions require explicit admin approval in the UI. With
+`RESPONSE_DRY_RUN=true` (the default) they are recorded as `simulated` and make
+no external calls. Live mode (`RESPONSE_DRY_RUN=false` plus
+`RESPONSE_WEBHOOK_URL`) forwards a signed JSON payload to your SOAR/automation
+endpoint (`X-CyberShield-Signature: sha256=...`). Every request, approval,
+rejection, and result is stored in the response-action and audit logs.
+
+### Email, Slack, Teams, and webhook alerts
+
+Configure channels under Administration → Notifications. Email uses SMTP
+(stdlib `smtplib`); Slack, Microsoft Teams, and generic webhooks use JSON HTTP
+POST. Channels choose a minimum severity, support a test send, and never leak
+secrets in API responses. Every delivery attempt is recorded in the delivery log
+and shown on the incident page. Automatic alerting runs via the starter
+playbook; analysts can also click **Send alert** on any incident.
+
+### Hosted deployment (Docker)
+
+The repository includes a multi-stage `Dockerfile`, `docker-compose.yml`, and a
+step-by-step [deployment guide](deploy/README.md). The container builds the
+React console, serves it from FastAPI, stores SQLite data on a persistent volume,
+sets `AUTH_ENABLED=true`, and keeps `RESPONSE_DRY_RUN=true`.
+
+```bash
+export AUTH_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+docker compose up -d --build
+# open http://127.0.0.1:8000 and create the first organization
+```
+
+Local source and desktop builds keep `AUTH_ENABLED=false`, so the existing
+single-user workflow and tests run without credentials.
 
 ## Optional AI explainer (free providers)
 
@@ -307,7 +464,9 @@ Run from the repository root with the same Python used for the backend:
 python test_unit.py       # 11 end-to-end API tests
 python test_phase2.py     # 11 normalization/rule/no-AI tests
 python test_ai.py         # 15 AI parsing, failure, and route tests (no network)
-python test_scenarios.py  # 4 scenario replay, coverage, and commit/reset tests
+python test_scenarios.py  # scenario replay, coverage, and commit/reset tests
+python test_ai_era.py     # AI-era rules, field aliases, and MITRE mapping tests
+python test_product.py    # auth/RBAC/tenancy, connectors, playbooks, alerts
 ```
 
 `test_phase2.py` recreates the configured SQLite database, so run the tests
@@ -320,11 +479,16 @@ The same commands run in GitHub Actions on every push and pull request; see
 
 All settings are environment variables read by `backend/app/core/config.py`.
 The most useful ones are listed in `.env.example`: upload limits, detection
-thresholds, the maintenance window, the resource allowlist, CORS origins, and
-the optional AI block (`AI_ENABLED`, `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`,
-`AI_API_KEY`, `AI_TIMEOUT_SECONDS`, `AI_MAX_EVIDENCE_EVENTS`,
-`AI_TEMPERATURE`, `AI_MAX_OUTPUT_TOKENS`, `AI_JSON_MODE`,
-`AI_REASONING_EFFORT`).
+thresholds, the maintenance window, the resource allowlist, CORS origins,
+authentication (`AUTH_ENABLED`, `AUTH_SECRET`, `ACCESS_TOKEN_MINUTES`,
+`ALLOW_PUBLIC_SIGNUP`, `PASSWORD_MIN_LENGTH`), connectors (`CONNECTOR_SYNC_ENABLED`,
+`CONNECTOR_SYNC_INTERVAL_SECONDS`, `CONNECTOR_HTTP_TIMEOUT_SECONDS`,
+`CONNECTOR_MAX_EVENTS_PER_SYNC`), playbooks (`PLAYBOOKS_ENABLED`,
+`RESPONSE_DRY_RUN`, `RESPONSE_WEBHOOK_URL`), alerts (`NOTIFICATIONS_ENABLED`,
+`NOTIFICATION_MIN_SEVERITY`, `PUBLIC_BASE_URL`), and the optional AI block
+(`AI_ENABLED`, `AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`,
+`AI_TIMEOUT_SECONDS`, `AI_MAX_EVIDENCE_EVENTS`, `AI_TEMPERATURE`,
+`AI_MAX_OUTPUT_TOKENS`, `AI_JSON_MODE`, `AI_REASONING_EFFORT`).
 
 ## Frontend theme
 

@@ -21,6 +21,7 @@ class Incident(Base):
     __tablename__ = "incidents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", index=True)
     incident_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(200))
     severity: Mapped[str] = mapped_column(String(16), index=True)
@@ -61,6 +62,7 @@ class IncidentNote(Base):
         String(64), ForeignKey("incidents.incident_id", ondelete="CASCADE"), index=True
     )
     author: Mapped[str] = mapped_column(String(64), default="analyst")
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", index=True)
     note: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

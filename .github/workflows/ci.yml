@@ -38,6 +38,12 @@ jobs:
       - name: Scenario Lab tests
         run: python test_scenarios.py
 
+      - name: AI-era rule pack tests
+        run: python test_ai_era.py
+
+      - name: Productization tests (auth, connectors, playbooks, alerts)
+        run: python test_product.py
+
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest

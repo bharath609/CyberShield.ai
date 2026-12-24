@@ -21,6 +21,7 @@ class Finding(Base):
     __tablename__ = "findings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default="default", index=True)
     finding_key: Mapped[str] = mapped_column(String(200), unique=True, index=True)
     rule_id: Mapped[str] = mapped_column(String(32), index=True)
     rule_name: Mapped[str] = mapped_column(String(120))
