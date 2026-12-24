@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CyberShield AI — Your First 10 Minutes</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 15mm 15mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #241f1b;
+    font-size: 9.8pt;
+    line-height: 1.5;
+    background: #ffffff;
+  }
+  .banner {
+    padding: 11mm 10mm 9mm 10mm;
+    background: #f4efe6;
+    border-top: 7mm solid #8c2f3d;
+    border-radius: 2mm;
+    margin-bottom: 7mm;
+  }
+  .banner .mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 14mm; height: 14mm; border-radius: 2.5mm;
+    background: #8c2f3d; color: #fbf8f2;
+    font-weight: 800; font-size: 12pt; letter-spacing: 0.5px;
+    margin-bottom: 4mm;
+  }
+  .banner .kicker {
+    display: block; font-size: 7.6pt; font-weight: 700;
+    letter-spacing: 2.2px; text-transform: uppercase; color: #8c2f3d;
+    margin-bottom: 2mm;
+  }
+  .banner h1 {
+    margin: 0 0 2.5mm 0; font-size: 25pt; line-height: 1.05;
+    letter-spacing: -0.02em; color: #241f1b;
+  }
+  .banner .sub { margin: 0; color: #4a3f35; font-size: 10.5pt; }
+  .banner .meta {
+    margin-top: 4mm; padding-top: 3mm; border-top: 1px solid #d8cfc1;
+    font-size: 8pt; color: #6b6156;
+  }
+  h2 {
+    font-size: 14.5pt; color: #8c2f3d; margin: 6mm 0 2.5mm 0;
+    padding-bottom: 1.2mm; border-bottom: 1px solid #d8cfc1;
+    break-after: avoid; page-break-after: avoid;
+  }
+  h2:first-of-type { margin-top: 0; }
+  h3 {
+    font-size: 10.8pt; color: #241f1b; margin: 4mm 0 1.5mm 0;
+    break-after: avoid; page-break-after: avoid;
+  }
+  h1 { display: none; }
+  p { margin: 0 0 2.5mm 0; }
+  ul, ol { margin: 0 0 3mm 0; padding-left: 5.5mm; }
+  li { margin-bottom: 1mm; }
+  strong { color: #1d1915; }
+  a { color: #8c2f3d; text-decoration: none; word-break: break-word; }
+  hr { border: 0; border-top: 1px solid #d8cfc1; margin: 5mm 0; }
+  blockquote {
+    margin: 3mm 0 4mm 0; padding: 3mm 4mm;
+    background: #f7f2ea; border-left: 3px solid #8c2f3d;
+    color: #3a312a; font-size: 9.4pt; break-inside: avoid;
+  }
+  blockquote p { margin: 0; }
+  table {
+    width: 100%; border-collapse: collapse; margin: 2.5mm 0 4.5mm 0;
+    font-size: 8.3pt; line-height: 1.38; break-inside: avoid;
+  }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th {
+    background: #8c2f3d; color: #fbf8f2; text-align: left;
+    font-weight: 650; padding: 2mm 2.2mm; border: 1px solid #7a2834;
+  }
+  td {
+    padding: 1.7mm 2.2mm; border: 1px solid #d8cfc1; vertical-align: top;
+  }
+  tbody tr:nth-child(even) td { background: #faf6ef; }
+  code {
+    font-family: Consolas, 'Courier New', monospace; font-size: 0.9em;
+    background: #f1ebe1; padding: 0.2mm 1mm; border-radius: 1mm;
+  }
+  pre {
+    background: #f7f2ea; border: 1px solid #d8cfc1; border-radius: 2mm;
+    padding: 3mm 4mm; margin: 2.5mm 0 4mm 0;
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 7.8pt; line-height: 1.4; white-space: pre-wrap;
+    break-inside: avoid;
+  }
+  pre code { background: transparent; padding: 0; font-size: 1em; }
+  .footer {
+    margin-top: 7mm; padding-top: 3mm; border-top: 1px solid #d8cfc1;
+    font-size: 7.8pt; color: #6b6156;
+  }
+</style>
+</head>
+<body>
+<div class="banner">
+  <div class="mark">CS</div>
+  <span class="kicker">CyberShield AI · Quick Start Guide</span>
+  <h1>Your First 10 Minutes</h1>
+  <p class="sub">Download, run, and use CyberShield AI to triage real security events.</p>
+  <div class="meta">Version 1.1.0 &nbsp;·&nbsp; Windows 10/11 x64 desktop app, source, or Docker &nbsp;·&nbsp; Local-first &amp; defensive-only</div>
+</div>
+<p>A short, practical guide for new users of <strong>CyberShield AI v1.1.0</strong>.</p>
+<p>CyberShield AI is a local, defensive security-operations console. It turns raw
+login, access, process, and AI-agent events into deterministic findings and
+correlated incidents you can review, explain, and act on. Everything runs on
+your own machine; no cloud account or paid API is required.</p>
+<hr />
+<h2>1. What this application does</h2>
+<ul>
+<li><strong>Detects</strong> suspicious behaviour with transparent, deterministic rules
+  (brute force, credential stuffing, risky sign-in patterns, MFA fatigue,
+  impossible travel, bulk sensitive reads, privilege changes, prompt injection,
+  and risky AI-agent tool calls).</li>
+<li><strong>Correlates</strong> related findings into incidents with severity, risk score,
+  timeline, and evidence.</li>
+<li><strong>Explains</strong> incidents in plain language. Deterministic explanations work
+  offline; optional AI wording is off by default and never takes actions.</li>
+<li><strong>Helps you respond</strong> with approval-gated playbooks. With the default
+  dry-run setting, containment steps are simulated and make no external calls.</li>
+<li><strong>Teaches</strong> with the Scenario Lab: four synthetic intrusions replayed through
+  the real rule engine so you can see what is detected and what is missed.</li>
+</ul>
+<blockquote>
+<p>CyberShield AI is one layer of a security practice, not a replacement for
+patching, MFA, backups, least privilege, and human judgment.</p>
+</blockquote>
+<hr />
+<h2>2. Download and run it</h2>
+<h3>Option A — Windows desktop app (recommended)</h3>
+<ol>
+<li>Open the releases page:
+   <strong>https://github.com/bharath609/CyberShield.ai/releases/latest</strong></li>
+<li>Download <strong><code>CyberShieldAI-windows-x64.zip</code></strong>.</li>
+<li>Extract the zip to a folder you can write to, for example
+   <code>C:\Users\&lt;you&gt;\CyberShieldAI</code>.</li>
+<li>Double-click <strong><code>CyberShieldAI.exe</code></strong>.</li>
+<li>Your browser or the built-in desktop window opens the console at
+   <code>http://127.0.0.1:8000</code>. Demo data loads automatically on first run.</li>
+</ol>
+<p>Notes:</p>
+<ul>
+<li>The build is <strong>unsigned</strong>, so Windows SmartScreen may warn you. Choose
+  <strong>More info → Run anyway</strong> if you trust the source.</li>
+<li>Windows 11 and current Windows 10 with Edge include WebView2. On older
+  Windows 10 machines, install the free Microsoft Evergreen WebView2 Runtime.</li>
+<li>Your data stays beside the executable: <code>cybershield.db</code> (SQLite), <code>logs/</code>,
+  and an optional <code>.env</code> file. Nothing is uploaded to a cloud service.</li>
+</ul>
+<h3>Option B — Run from source (developers, macOS/Linux)</h3>
+<p>Requirements: Python 3.11+ and Node.js 20+.</p>
+<pre><code class="language-powershell">git clone https://github.com/bharath609/CyberShield.ai.git
+cd CyberShield.ai
+.\start.ps1
+</code></pre>
+<p>On other platforms, follow the Quick start in <code>README.md</code> (install
+<code>backend/requirements.txt</code>, run <code>uvicorn app.main:app --port 8000</code> from
+<code>backend/</code>, run <code>npm install</code> and <code>npm run dev</code> from <code>frontend/</code>). Open
+<code>http://127.0.0.1:5173</code>.</p>
+<h3>Option C — Share with a team (Docker, hosted mode)</h3>
+<p>The repository includes a Docker setup that serves the built console and API
+from one container with sign-in required. Copy <code>.env.example</code>, set a long
+random <code>AUTH_SECRET</code>, and run <code>docker compose up -d --build</code> on a machine with
+Docker Engine 24+. Put a TLS reverse proxy in front for public access. See
+<code>deploy/README.md</code> for the full checklist.</p>
+<hr />
+<h2>3. Your first 10 minutes</h2>
+<h3>Minute 0–2 — Open the Dashboard</h3>
+<ul>
+<li>The <strong>Getting started</strong> checklist walks you through four steps: bring in
+  telemetry, triage an incident, set up alerting, and connect a live source.</li>
+<li>Press <strong>Load demo data</strong> if it is not already loaded. The dashboard fills with
+  events, incidents, severity distribution, and top risks.</li>
+<li>If any response actions are waiting for approval, a banner appears at the top
+  with a <strong>Review approvals</strong> button (administrators only).</li>
+</ul>
+<h3>Minute 2–4 — Triage an incident</h3>
+<ol>
+<li>Open <strong>Incidents</strong> in the sidebar.</li>
+<li>Try searching by account, IP, incident ID, or rule ID, and filter by severity
+   or status. Use <strong>Next / Previous</strong> to page through large result sets.</li>
+<li>Click an incident title to open it.</li>
+<li>Review the <strong>deterministic explanation</strong>, evidence events, timeline, and any
+   notes.</li>
+<li>Use the triage control at the top: <strong>Start triage</strong> (New → Reviewing) and
+   <strong>Resolve incident</strong> (Reviewing → Resolved). Add a note to record what you
+   found.</li>
+<li>Optional: press <strong>Export JSON</strong> to download a shareable incident report.</li>
+</ol>
+<h3>Minute 4–6 — Watch the Scenario Lab</h3>
+<ul>
+<li>Open <strong>Scenario Lab</strong>. Pick a synthetic intrusion such as <em>Account Takeover</em>
+  and press <strong>Play replay</strong>.</li>
+<li>Watch events replay one by one through the real rule engine. Detections and
+  correlated incidents appear as evidence lands.</li>
+<li>Read the <strong>Coverage scorecard</strong>: detected stages, mean time to detect, and
+  deliberate blind spots. This is the fastest way to understand how the rules
+  think.</li>
+<li>You can commit a scenario to the main console to inspect it under Incidents,
+  then reset it cleanly from the Scenario Lab.</li>
+</ul>
+<h3>Minute 6–8 — Bring in your own logs</h3>
+<ol>
+<li>Open <strong>Events</strong> in the sidebar.</li>
+<li>Drag and drop a file onto the upload box, or choose a file. You can also
+   press <strong>Download CSV template</strong> for a ready-to-edit example.</li>
+<li>Accepted formats:
+   - <strong>CSV</strong> (with a header row; common SIEM column aliases work)
+   - <strong>JSON</strong> — a single object or an array of objects
+   - <strong>JSONL / NDJSON</strong> — one JSON object per line (<code>.jsonl</code>, <code>.ndjson</code>)
+   - Files with other extensions (for example <code>.log</code> or <code>.txt</code>) are detected
+     automatically when they contain JSON.</li>
+<li>Detection runs immediately. Open <strong>Incidents</strong> to review new findings.</li>
+<li>Invalid rows are rejected individually with a row number and a clear reason;
+   valid rows in the same file are still accepted.</li>
+</ol>
+<p><strong>Column cheat sheet</strong> (canonical names — common aliases in brackets):</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Notes / aliases</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>event_id</code></td>
+<td>No</td>
+<td>Auto-generated if missing. <code>id</code>, <code>EventID</code>, numeric IDs accepted</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>Yes</td>
+<td>ISO-8601 (<code>2026-11-17T04:30:00Z</code>, offsets allowed) or Unix epoch seconds/ms/µs</td>
+</tr>
+<tr>
+<td><code>event_type</code></td>
+<td>Yes</td>
+<td><code>login_failed</code>, <code>login_success</code>, <code>mfa_denied</code>, <code>mfa_approved</code>, <code>file_access</code>, <code>privilege_change</code>, <code>process_start</code>, <code>ai_prompt</code>, <code>ai_tool_call</code>, <code>other</code> — aliases such as <code>action</code>, <code>event</code>, <code>activity</code> work</td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>Yes</td>
+<td><code>user</code>, <code>account</code>, <code>actor</code>, <code>userPrincipalName</code></td>
+</tr>
+<tr>
+<td><code>source_ip</code></td>
+<td>Yes</td>
+<td>IPv4 or IPv6; <code>src_ip</code>, <code>ip</code>, <code>client_ip</code></td>
+</tr>
+<tr>
+<td><code>hostname</code></td>
+<td>Yes</td>
+<td><code>host</code>, <code>device</code>, <code>workstation</code></td>
+</tr>
+<tr>
+<td><code>resource</code></td>
+<td>No</td>
+<td><code>target</code>, <code>object</code>, <code>resourceName</code></td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>No</td>
+<td><code>result</code>, <code>outcome</code></td>
+</tr>
+<tr>
+<td><code>metadata</code></td>
+<td>No</td>
+<td>JSON object of scalar values; nested objects are flattened (<code>geo.country</code>). Never upload passwords or tokens — sensitive keys are rejected</td>
+</tr>
+</tbody>
+</table>
+<p>Minimal CSV example:</p>
+<pre><code class="language-csv">event_id,timestamp,event_type,username,source_ip,hostname
+my-001,2026-01-15T09:00:00Z,login_failed,alice,198.51.100.10,workstation-1
+my-002,2026-01-15T09:01:00Z,login_success,alice,198.51.100.10,workstation-1
+</code></pre>
+<h3>Minute 8–9 — Respond and alert</h3>
+<ul>
+<li>On an incident, press <strong>Run playbooks</strong> to evaluate enabled playbooks. Safe
+  reporting steps may run immediately; containment steps (isolate host, disable
+  account, block IP, revoke sessions) are queued as <strong>pending approval</strong>.</li>
+<li>Administrators review the queue under <strong>Administration → Playbooks &amp;
+  response</strong>. A sidebar badge and dashboard banner show when approvals are
+  waiting. Press <strong>Show pending only</strong> to focus the queue.</li>
+<li>With <code>RESPONSE_DRY_RUN=true</code> (the default), approved actions are recorded as
+  <code>simulated</code> and make no external calls. Live mode requires explicit
+  configuration in <code>.env</code>.</li>
+<li>To configure email, Slack, Teams, or webhook alerts, open
+  <strong>Administration → Notifications</strong>, add a channel, and press <strong>Test</strong>. You can
+  also press <strong>Send alert</strong> directly on an incident.</li>
+</ul>
+<h3>Minute 9–10 — Administration and optional AI</h3>
+<ul>
+<li><strong>Administration → Users / API keys</strong> manages team roles (admin, analyst,
+  viewer) and machine credentials. API keys are shown once — copy and store
+  them safely.</li>
+<li><strong>Administration → Connectors</strong> connects Microsoft Entra / Microsoft 365,
+  AWS CloudTrail, Google Workspace, a local Sysmon drop folder, or a webhook
+  log forwarder. Press <strong>Sync now</strong> to pull events on demand.</li>
+<li><strong>Administration → Audit log</strong> records sign-ins, configuration changes,
+  approvals, and rejections.</li>
+<li><strong>Optional AI explanations</strong> are disabled by default. To enable them, copy
+  <code>.env.example</code> to <code>.env</code> beside the executable (or in the project root),
+  set <code>AI_ENABLED=true</code>, pick a provider (Groq is the recommended free preset)
+  and add <code>AI_API_KEY</code>. Then open an incident and press <strong>Generate
+  explanation</strong>. Detection and response never depend on AI.</li>
+</ul>
+<hr />
+<h2>4. Safety rules and everyday tips</h2>
+<ul>
+<li><strong>Defensive only.</strong> The application analyzes events and simulates or
+  approval-gates response. It contains no offensive or destructive capability.</li>
+<li><strong>Protect your data.</strong> Upload only the fields needed for analysis. Remove
+  passwords, access tokens, session IDs, and secrets before uploading — the
+  validator rejects sensitive metadata keys as a safety net.</li>
+<li><strong>Keep dry-run on</strong> until your response process is reviewed. If you enable
+  live webhook execution, use a signed endpoint and least-privilege credentials.</li>
+<li><strong>Back up the database</strong> (<code>cybershield.db</code>, plus <code>-wal</code>/<code>-shm</code> when the app is
+  running or stop the app first). Test a restore.</li>
+<li><strong>For shared deployments:</strong> set a long random <code>AUTH_SECRET</code>, enable
+  <code>AUTH_ENABLED=true</code>, put TLS in front, and set <code>ALLOW_PUBLIC_SIGNUP=false</code>
+  after creating your organization. Consider proxy rate limits on sign-in and
+  upload endpoints.</li>
+<li><strong>Review deterministic findings first.</strong> AI explanations are advisory wording
+  only and never change findings, severity, or actions.</li>
+</ul>
+<hr />
+<h2>5. Quick troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows shows a SmartScreen warning</td>
+<td>Choose <strong>More info → Run anyway</strong> — the build is unsigned</td>
+</tr>
+<tr>
+<td>The app opens to a blank or unreachable page</td>
+<td>Wait a few seconds and refresh; check that port 8000 is free</td>
+</tr>
+<tr>
+<td>Port 8000 already in use</td>
+<td>Close the other process, or change the port and restart</td>
+</tr>
+<tr>
+<td>Upload says a row was rejected</td>
+<td>Read the per-row error (row number + field); fix that row and re-upload — valid rows were already saved</td>
+</tr>
+<tr>
+<td>A JSON file was not recognised</td>
+<td>Check that it starts with <code>{</code> or <code>[</code>; use <code>.json</code> or <code>.jsonl</code> naming and UTF-8 encoding</td>
+</tr>
+<tr>
+<td>An incident has no AI explanation</td>
+<td>AI is optional and off by default; the deterministic explanation is always available</td>
+</tr>
+<tr>
+<td>Need to reset demo data</td>
+<td>Use Scenario Lab reset for committed scenarios, or remove <code>cybershield.db</code> while the app is stopped to start fresh</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>6. Links</h2>
+<ul>
+<li>Project home and documentation:
+  <strong>https://github.com/bharath609/CyberShield.ai</strong></li>
+<li>Latest release download:
+  <strong>https://github.com/bharath609/CyberShield.ai/releases/latest</strong></li>
+<li>Issues and feedback:
+  <strong>https://github.com/bharath609/CyberShield.ai/issues</strong></li>
+<li>Deployment guide: <code>deploy/README.md</code> in the repository</li>
+<li>Full project report: <code>CyberShield-AI-Report.pdf</code> attached to each release</li>
+</ul>
+<p>CyberShield AI is released under the MIT License. It is defensive-only and
+provided as-is; always verify findings and response actions in your own
+environment.</p>
+<div class="footer">
+  CyberShield AI &nbsp;·&nbsp; MIT License &nbsp;·&nbsp;
+  github.com/bharath609/CyberShield.ai
+</div>
+</body>
+</html>

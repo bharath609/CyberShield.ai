@@ -49,6 +49,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = @("dist/CyberShieldAI-windows-x64.zip")
+          if (Test-Path "docs/guides/CyberShield-AI-First-10-Minutes.pdf") {
+            $assets += "docs/guides/CyberShield-AI-First-10-Minutes.pdf"
+          }
           if (Test-Path "docs/report/CyberShield-AI-Report.pdf") {
             $assets += "docs/report/CyberShield-AI-Report.pdf"
           }

@@ -77,6 +77,10 @@ if (-not (Test-Path $exe)) {
 Copy-Item (Join-Path $root ".env.example") (Join-Path $outDir ".env.example") -Force
 Copy-Item (Join-Path $root "README.md") (Join-Path $outDir "README.md") -Force
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $outDir "LICENSE") -Force
+$guide = Join-Path $root "docs\guides\CyberShield-AI-First-10-Minutes.pdf"
+if (Test-Path $guide) {
+    Copy-Item $guide (Join-Path $outDir "CyberShield-AI-First-10-Minutes.pdf") -Force
+}
 
 if ($Zip) {
     $zipPath = Join-Path $root "dist\CyberShieldAI-windows-x64.zip"

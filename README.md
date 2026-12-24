@@ -41,6 +41,16 @@ Windows 11 and current Edge). The build is unsigned, so Windows SmartScreen may
 show a warning. To run from source instead, see
 [Quick start](#quick-start) below.
 
+### First 10 minutes guide
+
+New to CyberShield AI? The short quick-start guide covers download, running the
+demo, triaging an incident, the Scenario Lab, uploading your own logs, and the
+approval-gated response workflow:
+
+- [PDF](docs/guides/CyberShield-AI-First-10-Minutes.pdf) — also attached to each
+  GitHub release and included inside the Windows zip
+- [Markdown source](docs/guides/CyberShield-AI-First-10-Minutes.md)
+
 ## Project report
 
 A detailed report covering the differentiators, architecture, detection rules,
