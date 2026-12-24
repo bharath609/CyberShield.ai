@@ -296,6 +296,24 @@ export interface AuthStatus {
   signup_enabled: boolean
   local_mode: boolean
   app_version: string
+  password_min_length: number
+}
+
+export interface WorkflowStatus {
+  events_total: number
+  demo_loaded: boolean
+  incidents_total: number
+  incidents_open: number
+  incidents_reviewed: number
+  pending_approvals: number
+  playbooks_total: number
+  playbooks_enabled: number
+  connectors_total: number
+  connectors_enabled: number
+  alert_channels_total: number
+  alert_channels_enabled: number
+  ai_configured: boolean
+  last_ingested_at: string | null
 }
 
 export type UserRole = 'admin' | 'analyst' | 'viewer'

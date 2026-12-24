@@ -43,10 +43,18 @@ engine = create_engine(
 
 @event.listens_for(Engine, "connect")
 def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:  # noqa: ANN001
-    """Enable foreign keys for SQLite connections (off by default)."""
+    """Enable foreign keys and tune SQLite for concurrent analyst traffic."""
     if dbapi_connection.__class__.__module__.startswith("sqlite3"):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        try:
+            # WAL allows readers and a writer to run concurrently; busy_timeout
+            # avoids immediate "database is locked" errors under load.
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
+        except Exception:  # noqa: BLE001 - older/read-only SQLite builds
+            logger.debug("sqlite_tuning_skipped", exc_info=True)
         cursor.close()
 
 
@@ -104,6 +112,69 @@ def _migrate_legacy_schema() -> None:
             )
 
 
+_COMPOSITE_INDEXES: tuple[tuple[str, str, str], ...] = (
+    (
+        "ix_security_events_tenant_timestamp",
+        "security_events",
+        "(tenant_id, timestamp)",
+    ),
+    (
+        "ix_security_events_tenant_type",
+        "security_events",
+        "(tenant_id, event_type)",
+    ),
+    (
+        "ix_security_events_tenant_username",
+        "security_events",
+        "(tenant_id, username)",
+    ),
+    (
+        "ix_security_events_tenant_source_ip",
+        "security_events",
+        "(tenant_id, source_ip)",
+    ),
+    ("ix_findings_tenant_incident", "findings", "(tenant_id, incident_id)"),
+    ("ix_findings_tenant_rule", "findings", "(tenant_id, rule_id)"),
+    ("ix_findings_tenant_window", "findings", "(tenant_id, window_start)"),
+    ("ix_incidents_tenant_severity", "incidents", "(tenant_id, severity)"),
+    ("ix_incidents_tenant_status", "incidents", "(tenant_id, status)"),
+    ("ix_incidents_tenant_first_seen", "incidents", "(tenant_id, first_seen)"),
+    (
+        "ix_response_actions_tenant_status",
+        "response_actions",
+        "(tenant_id, status)",
+    ),
+    (
+        "ix_response_actions_tenant_incident",
+        "response_actions",
+        "(tenant_id, incident_id)",
+    ),
+    (
+        "ix_notification_deliveries_tenant_created",
+        "notification_deliveries",
+        "(tenant_id, created_at)",
+    ),
+    (
+        "ix_notification_deliveries_tenant_incident",
+        "notification_deliveries",
+        "(tenant_id, incident_id)",
+    ),
+    ("ix_connectors_tenant_enabled", "connectors", "(tenant_id, enabled)"),
+)
+
+
+def _ensure_indexes() -> None:
+    """Create composite indexes on databases that predate them (idempotent)."""
+    tables = set(inspect(engine).get_table_names())
+    with engine.begin() as conn:
+        for name, table, columns in _COMPOSITE_INDEXES:
+            if table not in tables:
+                continue
+            conn.execute(
+                text(f'CREATE INDEX IF NOT EXISTS "{name}" ON {table} {columns}')
+            )
+
+
 def _bootstrap_default_tenant() -> None:
     """Ensure the local workspace exists and has starter playbooks."""
     from app.models.tenant import Tenant
@@ -127,6 +198,10 @@ def init_db() -> None:
 
     Base.metadata.create_all(bind=engine)
     _migrate_legacy_schema()
+    try:
+        _ensure_indexes()
+    except Exception:  # noqa: BLE001 - index migration must never block startup
+        logger.warning("index_migration_failed", exc_info=True)
     try:
         _bootstrap_default_tenant()
     except Exception:  # noqa: BLE001 - bootstrap must never block startup

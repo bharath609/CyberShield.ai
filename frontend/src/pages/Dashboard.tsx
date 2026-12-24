@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Area,
@@ -16,12 +16,16 @@ import {
 } from 'recharts'
 
 import { api } from '../api/client'
-import type { AIStatus, Incident, MetricsSummary } from '../api/types'
+import type { AIStatus, Incident, MetricsSummary, WorkflowStatus } from '../api/types'
+import { Onboarding, isSetupComplete } from '../components/Onboarding'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { StatusBadge } from '../components/StatusBadge'
 import { EmptyState, ErrorNotice, Loading } from '../components/State'
+import { useToast } from '../components/Toast'
+import { useAuth } from '../lib/auth'
 import { formatDate, formatRelative, humanize } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { WORKFLOW_CHANGED_EVENT, notifyWorkflowChanged } from '../lib/workflow'
 
 const SEVERITY_COLORS: Record<string, string> = {
   high: '#b03a48',
@@ -46,9 +50,20 @@ interface DashboardData {
   metrics: MetricsSummary
   incidents: Incident[]
   ai: AIStatus
+  workflow: WorkflowStatus
 }
 
 type RangeValue = 7 | 30 | 90 | 'all'
+
+const GUIDE_KEY = 'cybershield_onboarding_dismissed_v1'
+
+function readGuideDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(GUIDE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 function rangeStart(value: RangeValue): string | undefined {
   if (value === 'all') return '2000-01-01T00:00:00Z'
@@ -58,24 +73,56 @@ function rangeStart(value: RangeValue): string | undefined {
 }
 
 export function Dashboard() {
+  const { user } = useAuth()
+  const { notify } = useToast()
   const [range, setRange] = useState<RangeValue>('all')
   const [loadingDemo, setLoadingDemo] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [guideDismissed, setGuideDismissed] = useState(readGuideDismissed)
   const { data, error, loading, reload } = useAsync<DashboardData>(async () => {
-    const [metrics, incidents, ai] = await Promise.all([
+    const [metrics, incidents, ai, workflow] = await Promise.all([
       api.metrics({ start: rangeStart(range) }),
       api.incidents({ limit: 6 }),
       api.aiStatus(),
+      api.workflowStatus(),
     ])
-    return { metrics, incidents, ai }
+    return { metrics, incidents, ai, workflow }
   }, [range])
+
+  useEffect(() => {
+    const onWorkflowChanged = () => reload()
+    window.addEventListener(WORKFLOW_CHANGED_EVENT, onWorkflowChanged)
+    return () => window.removeEventListener(WORKFLOW_CHANGED_EVENT, onWorkflowChanged)
+  }, [reload])
+
+  function dismissGuide() {
+    setGuideDismissed(true)
+    try {
+      window.localStorage.setItem(GUIDE_KEY, '1')
+    } catch {
+      // Storage may be unavailable; the guide simply returns next reload.
+    }
+  }
+
+  function showGuide() {
+    setGuideDismissed(false)
+    try {
+      window.localStorage.removeItem(GUIDE_KEY)
+    } catch {
+      // Ignore storage failures.
+    }
+  }
 
   async function loadDemo() {
     setLoadingDemo(true)
     setActionError(null)
     try {
-      await api.demoLoad()
-      reload()
+      const result = await api.demoLoad()
+      notify(
+        `Demo dataset loaded — ${result.ingestion.accepted} events accepted and ${result.detection.incidents_created} new incident(s) created.`,
+      )
+      // The workflow-changed event reloads this dashboard and the nav badge.
+      notifyWorkflowChanged()
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
     } finally {
@@ -87,7 +134,9 @@ export function Dashboard() {
   if (error && !data) return <ErrorNotice message={error} onRetry={reload} />
   if (!data) return null
 
-  const { metrics, incidents, ai } = data
+  const { metrics, incidents, ai, workflow } = data
+  const setupDone = isSetupComplete(workflow)
+  const canWrite = user?.role !== 'viewer'
   const severityData = metrics.severity_distribution.filter((item) => item.count > 0)
   const trendData = metrics.trend.map((point) => ({
     ...point,
@@ -121,17 +170,60 @@ export function Dashboard() {
               <option value="all">All time</option>
             </select>
           </label>
+          {guideDismissed && !setupDone ? (
+            <button className="button button--ghost" type="button" onClick={showGuide}>
+              Setup guide
+            </button>
+          ) : null}
           <button className="button button--ghost" type="button" onClick={reload} disabled={loading}>
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
-          <button className="button button--primary" type="button" onClick={loadDemo} disabled={loadingDemo}>
-            {loadingDemo ? 'Loading…' : metrics.demo_loaded ? 'Reload demo data' : 'Load demo data'}
-          </button>
+          {canWrite ? (
+            <button
+              className="button button--primary"
+              type="button"
+              onClick={loadDemo}
+              disabled={loadingDemo}
+            >
+              {loadingDemo ? 'Loading…' : metrics.demo_loaded ? 'Reload demo data' : 'Load demo data'}
+            </button>
+          ) : null}
         </div>
       </header>
 
       {error ? <ErrorNotice message={error} onRetry={reload} /> : null}
       {actionError ? <ErrorNotice message={actionError} /> : null}
+
+      {workflow.pending_approvals > 0 ? (
+        <section className="workflow-alert" role="status" aria-label="Pending approvals">
+          <div>
+            <strong>
+              {workflow.pending_approvals} response action
+              {workflow.pending_approvals === 1 ? '' : 's'} awaiting approval.
+            </strong>{' '}
+            <span className="muted small">
+              Containment steps stay on hold until an administrator reviews them.
+            </span>
+          </div>
+          {user?.role === 'admin' ? (
+            <Link className="button button--primary button--small" to="/admin?tab=playbooks">
+              Review approvals
+            </Link>
+          ) : (
+            <span className="muted tiny">Admin approval required</span>
+          )}
+        </section>
+      ) : null}
+
+      {!guideDismissed ? (
+        <Onboarding
+          status={workflow}
+          role={user?.role}
+          loadingDemo={loadingDemo}
+          onLoadDemo={loadDemo}
+          onDismiss={dismissGuide}
+        />
+      ) : null}
 
       <section className="kpi-grid" aria-label="Key metrics">
         <Kpi label="Total events" value={metrics.total_events} detail={`${metrics.events_in_range} in range`} tone="accent" />

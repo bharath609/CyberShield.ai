@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -32,6 +32,10 @@ class NotificationDelivery(Base):
     """Audit trail for every alert attempt."""
 
     __tablename__ = "notification_deliveries"
+    __table_args__ = (
+        Index("ix_notification_deliveries_tenant_created", "tenant_id", "created_at"),
+        Index("ix_notification_deliveries_tenant_incident", "tenant_id", "incident_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(64), index=True)

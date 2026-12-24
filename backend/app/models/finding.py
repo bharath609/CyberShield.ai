@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time import utcnow
@@ -19,6 +19,11 @@ class Finding(Base):
     """
 
     __tablename__ = "findings"
+    __table_args__ = (
+        Index("ix_findings_tenant_incident", "tenant_id", "incident_id"),
+        Index("ix_findings_tenant_rule", "tenant_id", "rule_id"),
+        Index("ix_findings_tenant_window", "tenant_id", "window_start"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(64), default="default", index=True)

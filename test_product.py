@@ -1657,6 +1657,119 @@ def test_live_response_webhook() -> None:
 
 
 # ----------------------------------------------------------------------
+# Workflow status, incident search, pagination, security headers
+# ----------------------------------------------------------------------
+
+
+def test_workflow_search_and_pagination() -> None:
+    admin_a = _headers(CTX["admin_a_token"])
+    admin_b = _headers(CTX["admin_b_token"])
+
+    # Password policy is exposed so the signup form can show the real minimum.
+    auth_status = client.get("/api/v1/auth/status")
+    _assert_status(auth_status, 200, "auth status password policy")
+    assert auth_status.json()["password_min_length"] == 8, auth_status.json()
+
+    # Baseline browser-hardening headers are applied to API responses.
+    assert auth_status.headers.get("x-content-type-options") == "nosniff"
+    assert auth_status.headers.get("x-frame-options") == "SAMEORIGIN"
+
+    # Workflow counters are tenant-scoped and read-only.
+    workflow_a = client.get("/api/v1/workflow/status", headers=admin_a)
+    _assert_status(workflow_a, 200, "workflow status A")
+    status_a = workflow_a.json()
+    events_a = client.get("/api/v1/events?limit=500", headers=admin_a).json()
+    incidents_a = client.get("/api/v1/incidents?limit=500", headers=admin_a).json()
+    pending_a = client.get(
+        "/api/v1/response-actions?status=pending_approval", headers=admin_a
+    ).json()
+    assert status_a["events_total"] == len(events_a), status_a
+    assert status_a["demo_loaded"] is True
+    assert status_a["incidents_total"] == len(incidents_a), status_a
+    assert status_a["incidents_open"] == sum(
+        1 for item in incidents_a if item["status"] == "new"
+    )
+    assert status_a["incidents_reviewed"] == sum(
+        1 for item in incidents_a if item["status"] != "new"
+    )
+    assert status_a["pending_approvals"] == len(pending_a), status_a
+    assert status_a["playbooks_total"] >= 3
+    assert status_a["alert_channels_total"] >= 1
+
+    workflow_b = client.get("/api/v1/workflow/status", headers=admin_b)
+    _assert_status(workflow_b, 200, "workflow status B")
+    status_b = workflow_b.json()
+    assert status_b["events_total"] == 1, status_b
+    assert status_b["incidents_total"] == 0, status_b
+    assert status_b["pending_approvals"] == 0, status_b
+    assert status_b["alert_channels_total"] == 0, status_b
+
+    # Unauthenticated and viewer access rules match the rest of the API.
+    assert client.get("/api/v1/workflow/status").status_code == 401
+    viewer_headers = _headers(CTX["viewer_token"])
+    viewer_status = client.get("/api/v1/workflow/status", headers=viewer_headers)
+    _assert_status(viewer_status, 200, "workflow status viewer")
+    assert viewer_status.json()["events_total"] == status_a["events_total"]
+
+    # Incident search matches title, account, rule id, and incident id.
+    assert len(incidents_a) >= 2, incidents_a
+    sample = next(
+        item for item in incidents_a if item.get("account") == "product-alice"
+    )
+    for query_value, expected_id in (
+        (sample["incident_id"], sample["incident_id"]),
+        ("product-alice", sample["incident_id"]),
+        (sample["rule_ids"][0], sample["incident_id"]),
+        (sample["title"].split()[0], sample["incident_id"]),
+    ):
+        found = client.get(
+            "/api/v1/incidents", params={"q": query_value}, headers=admin_a
+        )
+        _assert_status(found, 200, f"incident search {query_value}")
+        found_ids = [item["incident_id"] for item in found.json()]
+        assert expected_id in found_ids, (query_value, found_ids)
+
+    no_match = client.get(
+        "/api/v1/incidents", params={"q": "zzz-no-such-incident"}, headers=admin_a
+    )
+    _assert_status(no_match, 200, "incident search no match")
+    assert no_match.json() == []
+    assert (
+        client.get(
+            "/api/v1/incidents", params={"q": "product-alice"}, headers=admin_b
+        ).json()
+        == []
+    )
+
+    # Offset/limit pagination returns disjoint pages.
+    first_page = client.get(
+        "/api/v1/incidents", params={"limit": 1, "offset": 0}, headers=admin_a
+    ).json()
+    second_page = client.get(
+        "/api/v1/incidents", params={"limit": 1, "offset": 1}, headers=admin_a
+    ).json()
+    assert len(first_page) == 1 and len(second_page) == 1
+    assert first_page[0]["incident_id"] != second_page[0]["incident_id"]
+
+    # Composite query indexes exist after migration.
+    with engine.connect() as conn:
+        indexes = {
+            row[0]
+            for row in conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type = 'index'")
+            )
+        }
+    for name in (
+        "ix_security_events_tenant_timestamp",
+        "ix_incidents_tenant_status",
+        "ix_response_actions_tenant_status",
+        "ix_notification_deliveries_tenant_created",
+    ):
+        assert name in indexes, name
+    print("PASS: test_workflow_search_and_pagination")
+
+
+# ----------------------------------------------------------------------
 # Configuration and hosted deployment artifacts
 # ----------------------------------------------------------------------
 
@@ -1808,6 +1921,7 @@ def _run_all() -> None:
         test_playbooks_and_alerts()
         test_tenant_isolation()
         test_live_response_webhook()
+        test_workflow_search_and_pagination()
         test_configuration_and_hosted_files()
         print()
         print("=== ALL PRODUCT TESTS PASSED ===")

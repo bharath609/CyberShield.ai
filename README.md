@@ -294,7 +294,7 @@ threshold or allowlist is misconfigured.
 | `POST` | `/api/v1/demo/load` | Load the bundled dataset and run detection |
 | `GET` | `/api/v1/metrics/summary` | Dashboard aggregates |
 | `GET` | `/api/v1/findings` | Rule findings |
-| `GET` | `/api/v1/incidents` | Correlated incidents (severity/status filters) |
+| `GET` | `/api/v1/incidents` | Correlated incidents (severity/status `q` search, `limit`/`offset`) |
 | `GET` | `/api/v1/incidents/{id}` | Full incident, evidence, notes, explanation |
 | `PATCH` | `/api/v1/incidents/{id}` | Update status or append a note |
 | `GET` | `/api/v1/incidents/{id}/export` | JSON incident report |
@@ -321,6 +321,7 @@ threshold or allowlist is misconfigured.
 | `POST` | `/api/v1/incidents/{id}/notify` | Send an incident alert now |
 | `GET/POST/PATCH/DELETE` | `/api/v1/notification-channels...` | Email/Slack/Teams/webhook channels |
 | `GET` | `/api/v1/notification-deliveries` | Alert delivery log |
+| `GET` | `/api/v1/workflow/status` | Tenant onboarding progress and pending-approval count |
 
 In local mode (`AUTH_ENABLED=false`) these endpoints remain open for the
 single-user console. With `AUTH_ENABLED=true`, every endpoint except the health
@@ -384,6 +385,28 @@ POST. Channels choose a minimum severity, support a test send, and never leak
 secrets in API responses. Every delivery attempt is recorded in the delivery log
 and shown on the incident page. Automatic alerting runs via the starter
 playbook; analysts can also click **Send alert** on any incident.
+
+### Guided onboarding and pending-approval workflow
+
+The dashboard opens with a four-step getting-started checklist driven by
+`/api/v1/workflow/status`: bring in telemetry (demo load, CSV/JSON upload with
+drag-and-drop and a downloadable template), triage an incident, configure an
+alert channel, and connect a live source. Progress is tenant-scoped and the
+guide can be dismissed or reopened at any time.
+
+Pending response actions are surfaced everywhere an operator needs them:
+
+- the sidebar **Administration** link shows a badge with the pending count;
+- the dashboard shows a review banner with a direct link to the approvals queue;
+- Administration → Playbooks & response shows an approval banner and a
+  **Show pending only** filter;
+- incident pages show a step-by-step triage control (`New → Reviewing →
+  Resolved`) with toast feedback for every action.
+
+The incident list supports server-side search (`q=` across title, account,
+source IP, incident ID, and rule ID) plus pagination. SQLite is configured with
+WAL, a busy timeout, and composite tenant/status/timestamp indexes created
+idempotently on startup so the console stays responsive as data grows.
 
 ### Hosted deployment (Docker)
 

@@ -17,7 +17,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from pydantic import ValidationError
-from sqlalchemy import delete, func, select
+from sqlalchemy import String, cast, delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -603,6 +603,11 @@ async def list_incidents(
     db: Session = Depends(get_db),
     severity: str | None = Query(default=None, description="Filter by severity"),
     status: str | None = Query(default=None, description="Filter by status"),
+    q: str | None = Query(
+        default=None,
+        max_length=120,
+        description="Search title, account, source IP, incident ID, or rule ID",
+    ),
     start: datetime | None = Query(default=None, description="First seen from (UTC)"),
     end: datetime | None = Query(default=None, description="Last seen until (UTC)"),
     limit: int = Query(default=50, ge=1, le=500),
@@ -615,6 +620,17 @@ async def list_incidents(
         stmt = stmt.where(Incident.severity == severity)
     if status:
         stmt = stmt.where(Incident.status == status)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Incident.title.ilike(term),
+                Incident.account.ilike(term),
+                Incident.source_ip.ilike(term),
+                Incident.incident_id.ilike(term),
+                cast(Incident.rule_ids, String).ilike(term),
+            )
+        )
     if start is not None:
         stmt = stmt.where(Incident.first_seen >= start)
     if end is not None:

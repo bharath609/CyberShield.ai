@@ -91,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             signup_enabled: false,
             local_mode: false,
             app_version: '',
+            password_min_length: 8,
           },
     )
     setError(null)
@@ -114,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               signup_enabled: true,
               local_mode: false,
               app_version: '',
+              password_min_length: 8,
             },
       )
       setError(null)

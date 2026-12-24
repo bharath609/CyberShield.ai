@@ -3,8 +3,16 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { IngestResult, SecurityEvent } from '../api/types'
 import { EmptyState, ErrorNotice, Loading } from '../components/State'
+import { useToast } from '../components/Toast'
 import { eventTypeTone, formatDate, humanize } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { notifyWorkflowChanged } from '../lib/workflow'
+
+const CSV_TEMPLATE = [
+  'event_id,timestamp,event_type,username,source_ip,hostname,resource,status,metadata',
+  'upload-0001,2026-01-15T09:00:00Z,login_failed,alice,198.51.100.10,workstation-1,,failure,',
+  'upload-0002,2026-01-15T09:01:00Z,login_success,alice,198.51.100.10,workstation-1,,success,',
+].join('\n')
 
 interface Filters {
   username: string
@@ -33,7 +41,9 @@ export function Events() {
   const [limit, setLimit] = useState(100)
   const [offset, setOffset] = useState(0)
 
+  const { notify } = useToast()
   const [file, setFile] = useState<File | null>(null)
+  const [dragActive, setDragActive] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<IngestResult | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -76,12 +86,37 @@ export function Events() {
       setFile(null)
       const input = document.getElementById('event-file') as HTMLInputElement | null
       if (input) input.value = ''
+      notify(
+        `Upload complete — ${result.accepted} accepted, ${result.rejected} rejected, ${result.duplicates} duplicate(s).`,
+        result.rejected > 0 ? 'info' : 'success',
+      )
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setUploadError(caught instanceof Error ? caught.message : String(caught))
     } finally {
       setUploading(false)
     }
+  }
+
+  function downloadTemplate() {
+    const blob = new Blob([CSV_TEMPLATE], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'cybershield-upload-template.csv'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+    notify('CSV template downloaded.', 'info')
+  }
+
+  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setDragActive(false)
+    const dropped = event.dataTransfer.files?.[0]
+    if (dropped) setFile(dropped)
   }
 
   return (
@@ -109,16 +144,42 @@ export function Events() {
             </p>
           </div>
         </div>
-        <form className="upload-row" onSubmit={upload}>
-          <input
-            id="event-file"
-            type="file"
-            accept=".csv,.json,text/csv,application/json"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-          <button className="button button--primary" type="submit" disabled={!file || uploading}>
-            {uploading ? 'Uploading…' : 'Upload'}
-          </button>
+        <form onSubmit={upload}>
+          <div
+            className={`dropzone${dragActive ? ' dropzone--active' : ''}`}
+            onDragOver={(event) => {
+              event.preventDefault()
+              setDragActive(true)
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={handleDrop}
+          >
+            <input
+              id="event-file"
+              type="file"
+              accept=".csv,.json,text/csv,application/json"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+            <span className="muted small">
+              {file ? `Selected: ${file.name}` : 'Drag and drop a CSV/JSON file here, or choose a file.'}
+            </span>
+            <div className="header-actions">
+              <button
+                className="button button--primary"
+                type="submit"
+                disabled={!file || uploading}
+              >
+                {uploading ? 'Uploading…' : 'Upload'}
+              </button>
+              <button
+                className="button button--ghost"
+                type="button"
+                onClick={downloadTemplate}
+              >
+                Download CSV template
+              </button>
+            </div>
+          </div>
         </form>
 
         {uploadError ? <ErrorNotice message={uploadError} /> : null}

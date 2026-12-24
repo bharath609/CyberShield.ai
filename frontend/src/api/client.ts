@@ -33,6 +33,7 @@ import type {
   TokenResponse,
   User,
   UserRole,
+  WorkflowStatus,
 } from './types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
@@ -129,6 +130,8 @@ export const api = {
     username?: string
     event_type?: string
     source_ip?: string
+    start?: string
+    end?: string
     limit?: number
     offset?: number
   }) {
@@ -148,8 +151,18 @@ export const api = {
     return request<DemoLoadResponse>('/api/v1/demo/load', { method: 'POST' })
   },
 
-  incidents(params: { severity?: string; status?: string; limit?: number; offset?: number }) {
+  incidents(params: {
+    severity?: string
+    status?: string
+    q?: string
+    limit?: number
+    offset?: number
+  }) {
     return request<Incident[]>(`/api/v1/incidents${query(params)}`)
+  },
+
+  workflowStatus() {
+    return request<WorkflowStatus>('/api/v1/workflow/status')
   },
 
   incident(incidentId: string) {

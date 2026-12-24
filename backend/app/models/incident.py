@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time import utcnow
@@ -19,6 +19,11 @@ class Incident(Base):
     """A correlated group of findings for one account/source within a window."""
 
     __tablename__ = "incidents"
+    __table_args__ = (
+        Index("ix_incidents_tenant_severity", "tenant_id", "severity"),
+        Index("ix_incidents_tenant_status", "tenant_id", "status"),
+        Index("ix_incidents_tenant_first_seen", "tenant_id", "first_seen"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(64), default="default", index=True)

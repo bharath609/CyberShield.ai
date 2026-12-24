@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -37,6 +37,10 @@ class ResponseAction(Base):
     """An action requested by a playbook, with its approval and execution trail."""
 
     __tablename__ = "response_actions"
+    __table_args__ = (
+        Index("ix_response_actions_tenant_status", "tenant_id", "status"),
+        Index("ix_response_actions_tenant_incident", "tenant_id", "incident_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(64), index=True)

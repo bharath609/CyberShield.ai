@@ -13,13 +13,24 @@ import { MitreBadges } from '../components/MitreBadges'
 import { SeverityBadge } from '../components/SeverityBadge'
 import { StatusBadge } from '../components/StatusBadge'
 import { ErrorNotice, Loading } from '../components/State'
+import { useToast } from '../components/Toast'
 import { useAuth } from '../lib/auth'
 import { downloadJson, eventTypeTone, formatDate, humanize } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { notifyWorkflowChanged } from '../lib/workflow'
+
+const TRIAGE_FLOW: IncidentStatus[] = ['new', 'reviewing', 'resolved']
+
+const TRIAGE_HINT: Record<IncidentStatus, string> = {
+  new: 'Review the evidence and start triage.',
+  reviewing: 'Document your findings in a note, then resolve once handled.',
+  resolved: 'Closed out. Reopen if new evidence appears.',
+}
 
 export function IncidentDetail() {
   const { incidentId = '' } = useParams()
   const { user } = useAuth()
+  const { notify } = useToast()
   const { data, error, loading, reload } = useAsync<IncidentDetailType>(
     () => api.incident(incidentId),
     [incidentId],
@@ -74,7 +85,18 @@ export function IncidentDetail() {
     setResponseBusy(true)
     setActionError(null)
     try {
-      await api.evaluatePlaybooks([data!.incident_id])
+      const created = await api.evaluatePlaybooks([data!.incident_id])
+      if (created.length === 0) {
+        notify('No enabled playbooks matched this incident.', 'info')
+      } else if (created.some((action) => action.status === 'pending_approval')) {
+        notify(
+          `${created.length} response action(s) queued — admin approval required.`,
+          'info',
+        )
+      } else {
+        notify(`${created.length} response action(s) executed.`)
+      }
+      notifyWorkflowChanged()
       await refreshActions()
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
@@ -87,8 +109,14 @@ export function IncidentDetail() {
     setResponseBusy(true)
     setActionError(null)
     try {
-      if (decision === 'approve') await api.approveResponseAction(actionId)
-      else await api.rejectResponseAction(actionId)
+      if (decision === 'approve') {
+        await api.approveResponseAction(actionId)
+        notify('Action approved and executed.')
+      } else {
+        await api.rejectResponseAction(actionId)
+        notify('Action rejected.', 'info')
+      }
+      notifyWorkflowChanged()
       await refreshActions()
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
@@ -102,7 +130,14 @@ export function IncidentDetail() {
     setActionError(null)
     setDeliveries(null)
     try {
-      setDeliveries(await api.notifyIncident(data!.incident_id))
+      const result = await api.notifyIncident(data!.incident_id)
+      setDeliveries(result)
+      if (result.length === 0) {
+        notify('No matching alert channels — configure one under Administration → Notifications.', 'info')
+      } else {
+        const delivered = result.filter((delivery) => delivery.status === 'delivered').length
+        notify(`Alert sent: ${delivered} of ${result.length} channel(s) delivered.`)
+      }
       await loadActions()
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
@@ -120,6 +155,8 @@ export function IncidentDetail() {
     setActionError(null)
     try {
       await api.updateIncident(data!.incident_id, { status })
+      notify(`Incident marked ${status}.`)
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
@@ -137,6 +174,7 @@ export function IncidentDetail() {
     try {
       await api.updateIncident(data!.incident_id, { note: trimmed, author: author.trim() || 'analyst' })
       setNote('')
+      notify('Note added to the incident.')
       reload()
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
@@ -150,6 +188,7 @@ export function IncidentDetail() {
     try {
       const report = await api.exportIncident(data!.incident_id)
       downloadJson(`${data!.incident_id}-report.json`, report)
+      notify('Incident report downloaded.')
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
     }
@@ -159,7 +198,14 @@ export function IncidentDetail() {
     setExplaining(true)
     setActionError(null)
     try {
-      setExplanation(await api.explainIncident(data!.incident_id))
+      const result = await api.explainIncident(data!.incident_id)
+      setExplanation(result)
+      notify(
+        result.mode === 'ai'
+          ? 'AI-assisted explanation generated.'
+          : 'Deterministic explanation is ready.',
+        result.mode === 'ai' ? 'success' : 'info',
+      )
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : String(caught))
     } finally {
@@ -211,6 +257,69 @@ export function IncidentDetail() {
 
       {error ? <ErrorNotice message={error} onRetry={reload} /> : null}
       {actionError ? <ErrorNotice message={actionError} /> : null}
+
+      <section className="panel triage-panel" aria-label="Triage workflow">
+        <div className="triage-steps">
+          {TRIAGE_FLOW.map((step, index) => {
+            const currentIndex = TRIAGE_FLOW.indexOf(data.status)
+            const isCurrent = data.status === step
+            const isComplete = index < currentIndex
+            return (
+              <button
+                key={step}
+                type="button"
+                className={`triage-step${isCurrent ? ' triage-step--current' : ''}${
+                  isComplete ? ' triage-step--done' : ''
+                }`}
+                aria-current={isCurrent ? 'step' : undefined}
+                disabled={saving || !canWrite || isCurrent}
+                onClick={() => void updateStatus(step)}
+                title={
+                  canWrite && !isCurrent ? `Mark incident as ${step}` : humanize(step)
+                }
+              >
+                <span className="triage-step-index" aria-hidden="true">
+                  {isComplete ? '✓' : index + 1}
+                </span>
+                {humanize(step)}
+              </button>
+            )
+          })}
+        </div>
+        <div className="triage-next">
+          <span className="muted small">{TRIAGE_HINT[data.status]}</span>
+          {canWrite ? (
+            data.status === 'new' ? (
+              <button
+                className="button button--primary button--small"
+                type="button"
+                disabled={saving}
+                onClick={() => void updateStatus('reviewing')}
+              >
+                Start triage
+              </button>
+            ) : data.status === 'reviewing' ? (
+              <button
+                className="button button--primary button--small"
+                type="button"
+                disabled={saving}
+                onClick={() => void updateStatus('resolved')}
+              >
+                Resolve incident
+              </button>
+            ) : (
+              <button
+                className="button button--ghost button--small"
+                type="button"
+                disabled={saving}
+                onClick={() => void updateStatus('new')}
+              >
+                Reopen incident
+              </button>
+            )
+          ) : null}
+        </div>
+      </section>
 
       <section className="detail-grid">
         <div className="detail-main">

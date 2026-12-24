@@ -12,8 +12,10 @@ export function Login() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const minPasswordLength = status?.password_min_length ?? 8
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -106,14 +108,28 @@ export function Login() {
           </label>
           <label className="field">
             <span>Password</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              maxLength={200}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            />
+            <div className="password-wrap">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                minLength={mode === 'register' ? minPasswordLength : undefined}
+                maxLength={200}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              />
+              <button
+                className="password-toggle"
+                type="button"
+                onClick={() => setShowPassword((current) => !current)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+            {mode === 'register' ? (
+              <span className="field-hint">At least {minPasswordLength} characters.</span>
+            ) : null}
           </label>
           <button className="button button--primary button--wide" type="submit" disabled={busy}>
             {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace'}

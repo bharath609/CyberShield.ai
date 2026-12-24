@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -16,6 +16,9 @@ class Connector(Base):
     """A configured integration that pulls or receives third-party log events."""
 
     __tablename__ = "connectors"
+    __table_args__ = (
+        Index("ix_connectors_tenant_enabled", "tenant_id", "enabled"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(64), index=True)

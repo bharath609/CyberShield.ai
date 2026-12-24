@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { api } from '../api/client'
 import type {
@@ -19,9 +19,11 @@ import type {
   UserRole,
 } from '../api/types'
 import { ErrorNotice, Loading } from '../components/State'
+import { useToast } from '../components/Toast'
 import { useAuth } from '../lib/auth'
 import { formatDate, humanize } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { notifyWorkflowChanged } from '../lib/workflow'
 
 type Tab = 'users' | 'keys' | 'connectors' | 'playbooks' | 'alerts' | 'audit'
 
@@ -36,6 +38,30 @@ const TABS: { id: Tab; label: string }[] = [
 
 function messageOf(caught: unknown): string {
   return caught instanceof Error ? caught.message : String(caught)
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // Fall through to the legacy execCommand path.
+  }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  } catch {
+    return false
+  }
 }
 
 function buildConfig(
@@ -122,6 +148,7 @@ function ConfigInputs({
 /* ------------------------------------------------------------------ */
 
 function UsersTab() {
+  const { notify } = useToast()
   const { data, loading, error, reload } = useAsync<User[]>(() => api.users(), [])
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -143,6 +170,7 @@ function UsersTab() {
       setPassword('')
       setRole('analyst')
       setSuccess('User created.')
+      notify('User created.')
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -283,6 +311,7 @@ function UsersTab() {
 /* ------------------------------------------------------------------ */
 
 function ApiKeysTab() {
+  const { notify } = useToast()
   const { data, loading, error, reload } = useAsync<ApiKeyRecord[]>(() => api.apiKeys(), [])
   const [name, setName] = useState('')
   const [role, setRole] = useState<UserRole>('analyst')
@@ -298,6 +327,7 @@ function ApiKeysTab() {
       const result = await api.createApiKey({ name: name.trim(), role })
       setCreated(result)
       setName('')
+      notify('API key created — copy it now, it is shown only once.')
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -310,6 +340,7 @@ function ApiKeysTab() {
     setActionError(null)
     try {
       await api.revokeApiKey(keyId)
+      notify('API key revoked.', 'info')
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -336,7 +367,11 @@ function ApiKeysTab() {
             <button
               className="button button--ghost button--small"
               type="button"
-              onClick={() => void navigator.clipboard?.writeText(created.api_key)}
+              onClick={() =>
+                void copyToClipboard(created.api_key).then((ok) =>
+                  notify(ok ? 'API key copied to clipboard.' : 'Copy failed — select the key manually.', ok ? 'success' : 'error'),
+                )
+              }
             >
               Copy
             </button>
@@ -442,6 +477,7 @@ interface ConnectorData {
 }
 
 function ConnectorsTab() {
+  const { notify } = useToast()
   const { data, loading, error, reload } = useAsync<ConnectorData>(async () => {
     const [types, connectors] = await Promise.all([api.connectorTypes(), api.connectors()])
     return { types, connectors }
@@ -484,6 +520,8 @@ function ConnectorsTab() {
       }
       setName('')
       setValues({})
+      notify('Connector created.')
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -498,6 +536,13 @@ function ConnectorsTab() {
     try {
       const result = await api.syncConnector(connectorId)
       setSyncResult(result)
+      notify(
+        result.status === 'ok'
+          ? `Sync complete — ${result.accepted} accepted, ${result.rejected} rejected.`
+          : `Sync failed: ${result.error ?? 'unknown error'}`,
+        result.status === 'ok' ? 'success' : 'error',
+      )
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -519,6 +564,8 @@ function ConnectorsTab() {
     setActionError(null)
     try {
       await api.deleteConnector(connector.id)
+      notify('Connector deleted.', 'info')
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -570,7 +617,11 @@ function ConnectorsTab() {
             <button
               className="button button--ghost button--small"
               type="button"
-              onClick={() => void navigator.clipboard?.writeText(secret.url)}
+              onClick={() =>
+                void copyToClipboard(secret.url).then((ok) =>
+                  notify(ok ? 'Webhook URL copied to clipboard.' : 'Copy failed — select the URL manually.', ok ? 'success' : 'error'),
+                )
+              }
             >
               Copy URL
             </button>
@@ -750,6 +801,8 @@ interface PlaybookData {
 
 function PlaybooksTab() {
   const { user } = useAuth()
+  const { notify } = useToast()
+  const [pendingOnly, setPendingOnly] = useState(false)
   const { data, loading, error, reload } = useAsync<PlaybookData>(async () => {
     const [actionTypes, playbooks, actions] = await Promise.all([
       api.actionTypes(),
@@ -793,6 +846,7 @@ function PlaybooksTab() {
       setDescription('')
       setRuleIds('')
       setSelectedActions([])
+      notify('Playbook created.')
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -805,6 +859,7 @@ function PlaybooksTab() {
     setActionError(null)
     try {
       await api.updatePlaybook(playbook.id, { enabled: !playbook.enabled })
+      notify(playbook.enabled ? 'Playbook disabled.' : 'Playbook enabled.', 'info')
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -816,6 +871,7 @@ function PlaybooksTab() {
     setActionError(null)
     try {
       await api.deletePlaybook(playbook.id)
+      notify('Playbook deleted.', 'info')
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -825,8 +881,14 @@ function PlaybooksTab() {
   async function decideAction(actionId: number, decision: 'approve' | 'reject') {
     setActionError(null)
     try {
-      if (decision === 'approve') await api.approveResponseAction(actionId)
-      else await api.rejectResponseAction(actionId)
+      if (decision === 'approve') {
+        await api.approveResponseAction(actionId)
+        notify('Action approved and executed.')
+      } else {
+        await api.rejectResponseAction(actionId)
+        notify('Action rejected.', 'info')
+      }
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -838,10 +900,35 @@ function PlaybooksTab() {
   if (!data) return null
 
   const canApprove = user?.role === 'admin'
+  const pendingCount = data.actions.filter(
+    (action) => action.status === 'pending_approval',
+  ).length
+  const visibleActions = pendingOnly
+    ? data.actions.filter((action) => action.status === 'pending_approval')
+    : data.actions
 
   return (
     <div className="admin-stack">
       {actionError ? <ErrorNotice message={actionError} /> : null}
+      {pendingCount > 0 ? (
+        <div className="notice notice--warn approval-banner" role="status">
+          <span>
+            <strong>
+              {pendingCount} response action{pendingCount === 1 ? '' : 's'} awaiting approval.
+            </strong>{' '}
+            {canApprove
+              ? 'Review each containment step below before it runs.'
+              : 'An administrator must approve these before they run.'}
+          </span>
+          <button
+            className="button button--ghost button--small"
+            type="button"
+            onClick={() => setPendingOnly((current) => !current)}
+          >
+            {pendingOnly ? 'Show all actions' : 'Show pending only'}
+          </button>
+        </div>
+      ) : null}
       <p className="muted small">
         Playbooks match new incidents by severity and rule. Alerting and reporting run
         automatically; containment actions (disable account, revoke sessions, block IP, isolate
@@ -851,8 +938,10 @@ function PlaybooksTab() {
 
       <section className="panel">
         <h2>Response queue</h2>
-        {data.actions.length === 0 ? (
-          <p className="muted">No response actions yet.</p>
+        {visibleActions.length === 0 ? (
+          <p className="muted">
+            {pendingOnly ? 'No actions are awaiting approval.' : 'No response actions yet.'}
+          </p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -868,7 +957,7 @@ function PlaybooksTab() {
                 </tr>
               </thead>
               <tbody>
-                {data.actions.map((action) => (
+                {visibleActions.map((action) => (
                   <tr key={action.id}>
                     <td>
                       <Link className="mono tiny" to={`/incidents/${action.incident_id}`}>
@@ -1097,6 +1186,7 @@ const CHANNEL_DEFAULTS: Record<string, Record<string, string>> = {
 }
 
 function AlertsTab() {
+  const { notify } = useToast()
   const { data, loading, error, reload } = useAsync<AlertsData>(async () => {
     const [types, channels, deliveries] = await Promise.all([
       api.channelTypes(),
@@ -1135,6 +1225,8 @@ function AlertsTab() {
       })
       setName('')
       setValues(CHANNEL_DEFAULTS[channelType] ?? {})
+      notify('Alert channel created.')
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -1158,6 +1250,8 @@ function AlertsTab() {
     setActionError(null)
     try {
       await api.deleteChannel(channel.id)
+      notify('Alert channel deleted.', 'info')
+      notifyWorkflowChanged()
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -1170,6 +1264,12 @@ function AlertsTab() {
     try {
       const delivery = await api.testChannel(channel.id)
       setLastTest(delivery)
+      notify(
+        delivery.status === 'delivered'
+          ? `Test alert delivered via ${delivery.channel_name}.`
+          : `Test alert ${delivery.status}: ${delivery.detail ?? 'no detail'}`,
+        delivery.status === 'delivered' ? 'success' : 'error',
+      )
       reload()
     } catch (caught) {
       setActionError(messageOf(caught))
@@ -1420,7 +1520,15 @@ function AuditTab() {
 
 export function Admin() {
   const { user, status } = useAuth()
-  const [tab, setTab] = useState<Tab>('users')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const tab: Tab = TABS.some((item) => item.id === tabParam)
+    ? (tabParam as Tab)
+    : 'users'
+
+  function selectTab(next: Tab) {
+    setSearchParams({ tab: next }, { replace: true })
+  }
 
   if (user?.role !== 'admin') {
     return (
@@ -1465,7 +1573,7 @@ export function Admin() {
             key={item.id}
             className={`tab-button${tab === item.id ? ' tab-button--active' : ''}`}
             type="button"
-            onClick={() => setTab(item.id)}
+            onClick={() => selectTab(item.id)}
           >
             {item.label}
           </button>

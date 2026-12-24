@@ -1,6 +1,10 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Suspense, useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
+import { api } from '../api/client'
 import { useAuth } from '../lib/auth'
+import { WORKFLOW_CHANGED_EVENT } from '../lib/workflow'
+import { Loading } from './State'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: '▦', end: true },
@@ -12,10 +16,37 @@ const links = [
 
 export function Layout() {
   const { status, user, tenant, logout } = useAuth()
+  const location = useLocation()
+  const [pendingApprovals, setPendingApprovals] = useState(0)
   const linksWithAdmin =
     user?.role === 'admin'
       ? [...links, { to: '/admin', label: 'Administration', icon: '⚙' }]
       : links
+
+  useEffect(() => {
+    if (user?.role !== 'admin') {
+      setPendingApprovals(0)
+      return
+    }
+    let cancelled = false
+    const load = () => {
+      api
+        .workflowStatus()
+        .then((result) => {
+          if (!cancelled) setPendingApprovals(result.pending_approvals)
+        })
+        .catch(() => {
+          // The badge is an enhancement; never interrupt navigation on failure.
+        })
+    }
+    void load()
+    const onChanged = () => void load()
+    window.addEventListener(WORKFLOW_CHANGED_EVENT, onChanged)
+    return () => {
+      cancelled = true
+      window.removeEventListener(WORKFLOW_CHANGED_EVENT, onChanged)
+    }
+  }, [user?.role, location.pathname])
 
   return (
     <div className="shell">
@@ -42,6 +73,11 @@ export function Layout() {
                 {link.icon}
               </span>
               {link.label}
+              {link.to === '/admin' && pendingApprovals > 0 ? (
+                <span className="nav-badge" title="Response actions awaiting approval">
+                  {pendingApprovals}
+                </span>
+              ) : null}
             </NavLink>
           ))}
         </nav>
@@ -75,7 +111,15 @@ export function Layout() {
       </aside>
 
       <main className="main">
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="page">
+              <Loading label="Loading view…" />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

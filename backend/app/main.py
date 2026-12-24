@@ -80,6 +80,17 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def add_baseline_security_headers(request, call_next):  # noqa: ANN001
+    """Add conservative browser-hardening headers for hosted deployments."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
+
+
 @app.get("/health", include_in_schema=False)
 async def health() -> dict[str, str]:
     return {"status": "ok", "timestamp_utc": utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")}
@@ -109,12 +120,14 @@ from app.api.auth_routes import router as auth_router  # noqa: E402
 from app.api.connector_routes import router as connector_router  # noqa: E402
 from app.api.notification_routes import router as notification_router  # noqa: E402
 from app.api.playbook_routes import router as playbook_router  # noqa: E402
+from app.api.workflow_routes import router as workflow_router  # noqa: E402
 
 app.include_router(api_router)
 app.include_router(auth_router)
 app.include_router(connector_router)
 app.include_router(notification_router)
 app.include_router(playbook_router)
+app.include_router(workflow_router)
 
 
 # ---------------------------------------------------------------------------

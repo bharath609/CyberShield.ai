@@ -82,6 +82,7 @@ async def auth_status() -> Any:
         signup_enabled=settings.allow_public_signup,
         local_mode=not settings.auth_enabled,
         app_version=settings.app_version,
+        password_min_length=settings.password_min_length,
     )
 
 

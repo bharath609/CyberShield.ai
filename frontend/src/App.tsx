@@ -1,16 +1,29 @@
+import { lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import { Layout } from './components/Layout'
 import { ErrorNotice, Loading } from './components/State'
+import { ToastProvider } from './components/Toast'
 import { AuthProvider, useAuth } from './lib/auth'
-import { Admin } from './pages/Admin'
-import { Dashboard } from './pages/Dashboard'
-import { Events } from './pages/Events'
-import { IncidentDetail } from './pages/IncidentDetail'
-import { Incidents } from './pages/Incidents'
 import { Login } from './pages/Login'
-import { Rules } from './pages/Rules'
-import { ScenarioLab } from './pages/ScenarioLab'
+
+// Route pages are split into their own chunks so sign-in renders immediately
+// and heavy views (charts, admin tables) load on demand.
+const Dashboard = lazy(() =>
+  import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })),
+)
+const Admin = lazy(() => import('./pages/Admin').then((module) => ({ default: module.Admin })))
+const Events = lazy(() => import('./pages/Events').then((module) => ({ default: module.Events })))
+const IncidentDetail = lazy(() =>
+  import('./pages/IncidentDetail').then((module) => ({ default: module.IncidentDetail })),
+)
+const Incidents = lazy(() =>
+  import('./pages/Incidents').then((module) => ({ default: module.Incidents })),
+)
+const Rules = lazy(() => import('./pages/Rules').then((module) => ({ default: module.Rules })))
+const ScenarioLab = lazy(() =>
+  import('./pages/ScenarioLab').then((module) => ({ default: module.ScenarioLab })),
+)
 
 function AppRoutes() {
   const { status, user, loading, error, refresh } = useAuth()
@@ -53,7 +66,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <ToastProvider>
+          <AppRoutes />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   )

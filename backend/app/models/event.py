@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utcnow
@@ -23,6 +23,10 @@ class SecurityEvent(Base):
     __tablename__ = "security_events"
     __table_args__ = (
         UniqueConstraint("tenant_id", "event_id", name="uq_security_events_tenant_event"),
+        Index("ix_security_events_tenant_timestamp", "tenant_id", "timestamp"),
+        Index("ix_security_events_tenant_type", "tenant_id", "event_type"),
+        Index("ix_security_events_tenant_username", "tenant_id", "username"),
+        Index("ix_security_events_tenant_source_ip", "tenant_id", "source_ip"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

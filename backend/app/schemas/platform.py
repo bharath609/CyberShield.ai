@@ -26,6 +26,26 @@ class AuthStatus(BaseModel):
     signup_enabled: bool
     local_mode: bool
     app_version: str
+    password_min_length: int = 8
+
+
+class WorkflowStatus(BaseModel):
+    """Tenant-scoped onboarding and pending-workflow counters for the UI."""
+
+    events_total: int
+    demo_loaded: bool
+    incidents_total: int
+    incidents_open: int
+    incidents_reviewed: int
+    pending_approvals: int
+    playbooks_total: int
+    playbooks_enabled: int
+    connectors_total: int
+    connectors_enabled: int
+    alert_channels_total: int
+    alert_channels_enabled: int
+    ai_configured: bool
+    last_ingested_at: datetime | None = None
 
 
 class RegisterRequest(BaseModel):
