@@ -110,6 +110,9 @@ SENSITIVE_KEY_FRAGMENTS = (
 
 MIN_TIMESTAMP = datetime(2000, 1, 1)
 MAX_TIMESTAMP = datetime(2100, 1, 1)
+EPOCH_MIN_SECONDS = 946684800  # 2000-01-01T00:00:00Z
+MAX_METADATA_DEPTH = 3
+_NUMERIC_PATTERN = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
 
 
 @dataclass
@@ -150,26 +153,55 @@ class _Collector:
             raise RowValidationError(self.errors)
 
 
-def parse_timestamp(value: Any) -> datetime:
-    """Parse an ISO-8601 timestamp and return naive UTC.
+def _timestamp_from_epoch(value: float) -> datetime:
+    """Convert Unix epoch seconds/ms/us/ns to an aware UTC datetime."""
+    magnitude = abs(value)
+    if magnitude >= 1e17:
+        seconds = value / 1_000_000_000
+    elif magnitude >= 1e14:
+        seconds = value / 1_000_000
+    elif magnitude >= 1e11:
+        seconds = value / 1_000
+    else:
+        seconds = value
+    try:
+        return datetime.fromtimestamp(seconds, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError) as exc:
+        raise ValueError("timestamp is out of range") from exc
 
-    Naive input is assumed to be UTC (documented).  A trailing ``Z`` and any
-    numeric offset are supported.
+
+def parse_timestamp(value: Any) -> datetime:
+    """Parse an ISO-8601 timestamp or Unix epoch value and return naive UTC.
+
+    Naive ISO input is assumed to be UTC (documented).  A trailing ``Z`` and
+    any numeric offset are supported.  Unix epochs are accepted as seconds,
+    milliseconds, microseconds, or nanoseconds (numeric or numeric string),
+    which covers most cloud/SIEM exports.
     """
     if isinstance(value, datetime):
         parsed = value
+    elif isinstance(value, bool):
+        raise ValueError("timestamp must be an ISO-8601 string or Unix epoch number")
+    elif isinstance(value, (int, float)):
+        parsed = _timestamp_from_epoch(float(value))
     elif isinstance(value, str):
         raw = value.strip()
         if not raw:
             raise ValueError("timestamp is required")
-        if raw.endswith(("Z", "z")):
-            raw = raw[:-1] + "+00:00"
-        try:
-            parsed = datetime.fromisoformat(raw)
-        except ValueError as exc:
-            raise ValueError("timestamp must be ISO-8601, e.g. 2026-11-17T04:30:00Z") from exc
+        if _NUMERIC_PATTERN.fullmatch(raw) and float(raw) >= EPOCH_MIN_SECONDS:
+            parsed = _timestamp_from_epoch(float(raw))
+        else:
+            if raw.endswith(("Z", "z")):
+                raw = raw[:-1] + "+00:00"
+            try:
+                parsed = datetime.fromisoformat(raw)
+            except ValueError as exc:
+                raise ValueError(
+                    "timestamp must be ISO-8601 (e.g. 2026-11-17T04:30:00Z) "
+                    "or a Unix epoch value"
+                ) from exc
     else:
-        raise ValueError("timestamp must be an ISO-8601 string")
+        raise ValueError("timestamp must be an ISO-8601 string or Unix epoch number")
 
     naive = to_naive_utc(parsed)
     if not (MIN_TIMESTAMP <= naive <= MAX_TIMESTAMP):
@@ -237,12 +269,54 @@ def normalize_source_ip(collector: _Collector, value: Any) -> str | None:
         return None
 
 
+def _flatten_metadata(
+    collector: _Collector,
+    value: Mapping[str, Any],
+    *,
+    prefix: str = "",
+    depth: int = 0,
+) -> list[tuple[str, Any]]:
+    """Flatten nested metadata objects into dotted keys with safety checks."""
+    items: list[tuple[str, Any]] = []
+    for raw_key, raw_value in value.items():
+        key = str(raw_key).strip()
+        full_key = f"{prefix}.{key}" if prefix else key
+        if not METADATA_KEY_PATTERN.fullmatch(full_key):
+            collector.add("metadata", f"metadata key '{full_key[:32]}' is not allowed")
+            continue
+        lowered = full_key.lower()
+        if any(fragment in lowered for fragment in SENSITIVE_KEY_FRAGMENTS):
+            collector.add(
+                "metadata",
+                f"metadata key '{full_key}' looks sensitive; credentials and tokens must not be uploaded",
+            )
+            continue
+        if isinstance(raw_value, Mapping):
+            if depth >= MAX_METADATA_DEPTH:
+                collector.add(
+                    "metadata",
+                    f"metadata value for '{full_key}' is nested too deeply",
+                )
+                continue
+            items.extend(
+                _flatten_metadata(
+                    collector,
+                    raw_value,
+                    prefix=full_key,
+                    depth=depth + 1,
+                )
+            )
+            continue
+        items.append((full_key, raw_value))
+    return items
+
+
 def normalize_metadata(
     collector: _Collector,
     value: Any,
     settings: Settings,
 ) -> dict[str, Any]:
-    """Validate metadata as a flat object of scalar values."""
+    """Validate metadata as scalar values; nested objects are flattened with dots."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return {}
     if isinstance(value, str):
@@ -255,26 +329,16 @@ def normalize_metadata(
         collector.add("metadata", "metadata must be a JSON object")
         return {}
 
-    if len(value) > settings.max_metadata_keys:
+    flattened = _flatten_metadata(collector, value)
+    if len(flattened) > settings.max_metadata_keys:
         collector.add(
             "metadata", f"metadata must contain at most {settings.max_metadata_keys} keys"
         )
         return {}
 
     cleaned: dict[str, Any] = {}
-    for raw_key, raw_value in value.items():
-        key = str(raw_key).strip()
-        if not METADATA_KEY_PATTERN.fullmatch(key):
-            collector.add("metadata", f"metadata key '{key[:32]}' is not allowed")
-            continue
-        lowered = key.lower()
-        if any(fragment in lowered for fragment in SENSITIVE_KEY_FRAGMENTS):
-            collector.add(
-                "metadata",
-                f"metadata key '{key}' looks sensitive; credentials and tokens must not be uploaded",
-            )
-            continue
-        if isinstance(raw_value, (dict, list, tuple, set)):
+    for key, raw_value in flattened:
+        if isinstance(raw_value, (list, tuple, set)):
             collector.add("metadata", f"metadata value for '{key}' must be a scalar")
             continue
         if isinstance(raw_value, str):
@@ -302,8 +366,15 @@ def normalize_metadata(
 def normalize_event_id(collector: _Collector, value: Any) -> str:
     if value is None or (isinstance(value, str) and not value.strip()):
         return f"evt-{uuid.uuid4().hex[:12]}"
+    if isinstance(value, bool):
+        collector.add("event_id", "event_id must be a string or integer")
+        return f"evt-{uuid.uuid4().hex[:12]}"
+    if isinstance(value, int):
+        value = str(value)
+    elif isinstance(value, float) and value.is_integer():
+        value = str(int(value))
     if not isinstance(value, str):
-        collector.add("event_id", "event_id must be a string")
+        collector.add("event_id", "event_id must be a string or integer")
         return f"evt-{uuid.uuid4().hex[:12]}"
     candidate = value.strip()
     if len(candidate) > 64:

@@ -408,6 +408,18 @@ source IP, incident ID, and rule ID) plus pagination. SQLite is configured with
 WAL, a busy timeout, and composite tenant/status/timestamp indexes created
 idempotently on startup so the console stays responsive as data grows.
 
+### Accepted upload formats
+
+Event uploads accept CSV (common SIEM column aliases are recognized),
+single JSON objects, JSON arrays, and newline-delimited JSON
+(`.jsonl` / `.ndjson`). Formats are also detected from content, so a `.log` or
+`.txt` export containing JSON ingests correctly. Timestamps may be ISO-8601
+(with `Z` or an offset) or Unix epoch seconds/milliseconds/microseconds/
+nanoseconds. Numeric event IDs are accepted, nested metadata objects are
+flattened into dotted keys (`geo.country`), and sensitive or oversized
+metadata is still rejected with a per-row error. Empty, header-only, or
+malformed files return a clear `400` instead of a silent zero-row import.
+
 ### Hosted deployment (Docker)
 
 The repository includes a multi-stage `Dockerfile`, `docker-compose.yml`, and a

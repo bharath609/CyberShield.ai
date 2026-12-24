@@ -92,26 +92,87 @@ def _ingest_rows(
     )
 
 
-def _parse_upload(filename: str, content_type: str, text: str) -> list[dict[str, Any]]:
-    """Parse an uploaded CSV/JSON document into a list of records."""
+def _parse_json_lines(text: str) -> list[dict[str, Any]]:
+    """Parse newline-delimited JSON objects (``.jsonl`` / ``.ndjson``)."""
+    records: list[dict[str, Any]] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            record = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"invalid JSON on line {line_number}: {exc.msg}",
+            ) from exc
+        if not isinstance(record, dict):
+            raise HTTPException(
+                status_code=400,
+                detail=f"JSON line {line_number} must be an object",
+            )
+        records.append(record)
+    return records
+
+
+def _parse_upload(
+    filename: str, content_type: str, text: str
+) -> tuple[list[dict[str, Any]], int]:
+    """Parse an uploaded CSV/JSON/JSONL document into ``(records, start_row)``.
+
+    The format is chosen from the filename, content type, and a light content
+    sniff so files with unfamiliar extensions (for example ``.log`` or ``.txt``
+    exports containing JSON) still ingest cleanly.  Newline-delimited JSON is
+    supported for ``.jsonl`` / ``.ndjson`` files.
+    """
     lowered_name = (filename or "").lower()
     lowered_type = (content_type or "").lower()
-    is_json = "json" in lowered_type or lowered_name.endswith(".json")
+    stripped = text.lstrip("\ufeff \t\r\n")
+    if not stripped:
+        raise HTTPException(status_code=400, detail="uploaded file contains no data")
 
-    if is_json:
+    is_jsonl_ext = lowered_name.endswith((".jsonl", ".ndjson"))
+    is_json_type = "json" in lowered_type or "ndjson" in lowered_type
+    is_json_ext = lowered_name.endswith(".json")
+    looks_json = stripped.startswith(("{", "["))
+
+    if is_jsonl_ext:
+        records = _parse_json_lines(stripped)
+        start_row = 1
+    elif is_json_ext or is_json_type or looks_json:
         try:
-            payload = json.loads(text)
+            payload = json.loads(stripped)
         except json.JSONDecodeError as exc:
-            raise HTTPException(status_code=400, detail=f"invalid JSON: {exc.msg}") from exc
-        records = payload if isinstance(payload, list) else [payload]
-        if not all(isinstance(record, dict) for record in records):
-            raise HTTPException(status_code=400, detail="JSON upload must be an object or a list of objects")
-        return records
+            # A .json file may actually contain newline-delimited objects.
+            lines = [line for line in stripped.splitlines() if line.strip()]
+            if len(lines) > 1 and all(line.lstrip().startswith("{") for line in lines):
+                records = _parse_json_lines(stripped)
+                start_row = 1
+            else:
+                raise HTTPException(
+                    status_code=400, detail=f"invalid JSON: {exc.msg}"
+                ) from exc
+        else:
+            records = payload if isinstance(payload, list) else [payload]
+            if not all(isinstance(record, dict) for record in records):
+                raise HTTPException(
+                    status_code=400,
+                    detail="JSON upload must be an object or a list of objects",
+                )
+            start_row = 1
+    else:
+        try:
+            records = list(csv.DictReader(io.StringIO(text)))
+        except csv.Error as exc:
+            raise HTTPException(status_code=400, detail=f"invalid CSV: {exc}") from exc
+        start_row = 2
 
-    try:
-        return list(csv.DictReader(io.StringIO(text)))
-    except csv.Error as exc:
-        raise HTTPException(status_code=400, detail=f"invalid CSV: {exc}") from exc
+    if not records:
+        raise HTTPException(
+            status_code=400,
+            detail="uploaded file contains no event rows",
+        )
+    return records, start_row
 
 
 # ----------------------------------------------------------------------
@@ -426,14 +487,13 @@ async def upload_events(
     except UnicodeDecodeError as exc:
         raise HTTPException(status_code=400, detail="file must be UTF-8 encoded") from exc
 
-    rows = _parse_upload(file.filename or "", file.content_type or "", text)
+    rows, start_row = _parse_upload(file.filename or "", file.content_type or "", text)
     if len(rows) > settings.upload_max_rows:
         raise HTTPException(
             status_code=413,
             detail=f"file exceeds the {settings.upload_max_rows}-row ingestion limit",
         )
 
-    start_row = 1 if (file.filename or "").lower().endswith(".json") else 2
     ingestion = _ingest_rows(db, rows, settings, start_row=start_row, tenant_id=ctx.tenant_id)
     run_detection(db, settings, tenant_id=ctx.tenant_id)
     evaluate_playbooks(db, settings, ctx.tenant_id)

@@ -157,11 +157,13 @@ export function Events() {
             <input
               id="event-file"
               type="file"
-              accept=".csv,.json,text/csv,application/json"
+              accept=".csv,.json,.jsonl,.ndjson,.txt,.log,text/csv,application/json,application/x-ndjson,text/plain"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
             <span className="muted small">
-              {file ? `Selected: ${file.name}` : 'Drag and drop a CSV/JSON file here, or choose a file.'}
+              {file
+                ? `Selected: ${file.name}`
+                : 'Drag and drop a CSV, JSON, or JSONL file here, or choose a file.'}
             </span>
             <div className="header-actions">
               <button

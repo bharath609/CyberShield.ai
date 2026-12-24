@@ -1770,6 +1770,145 @@ def test_workflow_search_and_pagination() -> None:
 
 
 # ----------------------------------------------------------------------
+# Upload formats and normalization edge cases
+# ----------------------------------------------------------------------
+
+
+def test_upload_formats_and_normalization() -> None:
+    admin = _headers(CTX["admin_a_token"])
+
+    # JSON with numeric id, Unix epoch milliseconds, and nested metadata.
+    payload = [
+        {
+            "id": 900001,
+            "time": 1766400000000,
+            "event_type": "login_success",
+            "username": "fmtuser",
+            "source_ip": "198.51.100.90",
+            "hostname": "ws-fmt",
+            "metadata": {
+                "geo": {"country": "NL", "city": "Amsterdam"},
+                "bytes": 12,
+            },
+        }
+    ]
+    response = client.post(
+        "/api/v1/events/upload",
+        files={"file": ("export.json", json.dumps(payload).encode(), "application/json")},
+        headers=admin,
+    )
+    _assert_status(response, 200, "json numeric id / epoch / nested metadata")
+    body = response.json()
+    assert body["accepted"] == 1, body
+    events = client.get(
+        "/api/v1/events", params={"username": "fmtuser"}, headers=admin
+    ).json()
+    assert len(events) == 1, events
+    event = events[0]
+    assert event["event_id"] == "900001", event
+    assert event["timestamp"] == "2025-12-22T10:40:00Z", event
+    assert event["metadata"]["geo.country"] == "NL", event
+    assert event["metadata"]["geo.city"] == "Amsterdam", event
+    assert event["metadata"]["bytes"] == 12, event
+
+    # Sensitive nested metadata keys are still rejected.
+    sensitive = [
+        {
+            "event_id": "fmt-sensitive-1",
+            "timestamp": "2026-01-22T08:05:00Z",
+            "event_type": "login_success",
+            "username": "fmtuser",
+            "source_ip": "198.51.100.90",
+            "hostname": "ws-fmt",
+            "metadata": {"auth": {"token": "must-not-store"}},
+        }
+    ]
+    rejected = client.post(
+        "/api/v1/events/upload",
+        files={"file": ("sensitive.json", json.dumps(sensitive).encode(), "application/json")},
+        headers=admin,
+    )
+    _assert_status(rejected, 200, "nested sensitive metadata")
+    rejected_body = rejected.json()
+    assert rejected_body["accepted"] == 0 and rejected_body["rejected"] == 1, rejected_body
+    assert any("sensitive" in err["message"] for err in rejected_body["errors"]), rejected_body
+
+    # JSONL (.jsonl) and JSON content in a .log file are both supported.
+    jsonl = "\n".join(
+        json.dumps(
+            {
+                "event_id": f"fmt-jsonl-{index}",
+                "timestamp": f"2026-01-22T08:1{index}:00Z",
+                "event_type": "login_failed",
+                "username": "fmtuser",
+                "source_ip": "198.51.100.90",
+                "hostname": "ws-fmt",
+            }
+        )
+        for index in range(2)
+    )
+    jsonl_response = client.post(
+        "/api/v1/events/upload",
+        files={"file": ("export.jsonl", jsonl.encode(), "application/x-ndjson")},
+        headers=admin,
+    )
+    _assert_status(jsonl_response, 200, "jsonl upload")
+    assert jsonl_response.json()["accepted"] == 2, jsonl_response.json()
+
+    log_json = json.dumps(
+        {
+            "event_id": "fmt-log-1",
+            "timestamp": "2026-01-22T08:20:00Z",
+            "event_type": "login_failed",
+            "username": "fmtuser",
+            "source_ip": "198.51.100.90",
+            "hostname": "ws-fmt",
+        }
+    )
+    log_response = client.post(
+        "/api/v1/events/upload",
+        files={"file": ("collector.log", log_json.encode(), "text/plain")},
+        headers=admin,
+    )
+    _assert_status(log_response, 200, "log file with JSON")
+    assert log_response.json()["accepted"] == 1, log_response.json()
+
+    # Empty / malformed uploads fail clearly instead of silently accepting 0 rows.
+    header_only = client.post(
+        "/api/v1/events/upload",
+        files={
+            "file": (
+                "empty.csv",
+                b"event_id,timestamp,event_type,username,source_ip,hostname\n",
+                "text/csv",
+            )
+        },
+        headers=admin,
+    )
+    assert header_only.status_code == 400, header_only.text
+    empty_json = client.post(
+        "/api/v1/events/upload",
+        files={"file": ("empty.json", b"[]", "application/json")},
+        headers=admin,
+    )
+    assert empty_json.status_code == 400, empty_json.text
+    bad_jsonl = client.post(
+        "/api/v1/events/upload",
+        files={
+            "file": (
+                "broken.jsonl",
+                b'{"event_id": "fmt-broken-1"}\nnot-json\n',
+                "application/x-ndjson",
+            )
+        },
+        headers=admin,
+    )
+    assert bad_jsonl.status_code == 400, bad_jsonl.text
+    assert "line 2" in bad_jsonl.text, bad_jsonl.text
+    print("PASS: test_upload_formats_and_normalization")
+
+
+# ----------------------------------------------------------------------
 # Configuration and hosted deployment artifacts
 # ----------------------------------------------------------------------
 
@@ -1922,6 +2061,7 @@ def _run_all() -> None:
         test_tenant_isolation()
         test_live_response_webhook()
         test_workflow_search_and_pagination()
+        test_upload_formats_and_normalization()
         test_configuration_and_hosted_files()
         print()
         print("=== ALL PRODUCT TESTS PASSED ===")

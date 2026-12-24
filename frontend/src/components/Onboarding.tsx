@@ -19,7 +19,8 @@ export function setupSteps(status: WorkflowStatus): SetupStep[] {
     {
       key: 'telemetry',
       title: 'Bring in telemetry',
-      description: 'Load the bundled demo dataset or upload a CSV / JSON export to see detections.',
+      description:
+        'Load the bundled demo dataset or upload a CSV / JSON / JSONL export to see detections.',
       done: telemetryDone,
       detail: telemetryDone ? `${status.events_total} event(s) analyzed` : 'No events yet',
     },
